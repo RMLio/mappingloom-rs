@@ -181,8 +181,8 @@ underlying messages, outermost first). The kinds and their codes:
 | syntax | `invalid-turtle` | the mapping is not valid Turtle; one record per error, with its location (`api` checks the syntax first; `translator_kgc` called directly reports it without location) |
 | syntax | `invalid-shexml` | the mapping is not valid ShExML |
 | mapping | `invalid-mapping` | a legacy translator rejected the mapping; its messages are the causes |
-| mapping | `subject-maps`, `predicate-object-map`, `expressions`, `invalid-template`, `invalid-constant`, `constant-blank-node`, `invalid-term-type`, `no-expression`, `invalid-reference`, `datatype-and-language`, `datatype-or-language-without-literal`, `reference-without-logical-source` | the canonical translator rejected the mapping; the record's `origin` is the term map or triples map |
-| unsupported | `feature`, `source` | the canonical translator doesn't translate a join, function execution, gather map, star map, logical target, logical view or source other than a relative path yet |
+| mapping | `subject-maps`, `predicate-object-map`, `expressions`, `invalid-template`, `invalid-constant`, `constant-blank-node`, `invalid-term-type`, `no-expression`, `invalid-reference`, `datatype-and-language`, `datatype-or-language-without-literal`, `reference-without-logical-source`, `logical-target` | the canonical translator rejected the mapping; the record's `origin` is the term map or triples map |
+| unsupported | `feature`, `source`, `target` | the canonical translator doesn't translate a function execution, gather map, star map, logical view, MQTT source or target other than a file path yet |
 | unsupported | `unsupported-language` | the language has no translator yet (`r2rml`) |
 | internal | `panic` | the translator panicked |
 | internal | `normalizer` | the normalizer failed on a valid Turtle document |
@@ -256,10 +256,19 @@ and translates each normalized triples map into one branch:
 a Source,
 an Extend that binds `subject`, `predicate`, `object` and, unless the graph is the default one, `graph`,
 a Project
-and a Serializer with one quad pattern, which writes to the default Target (Algorithm 1).
+and a Serializer with one quad pattern (Algorithm 1).
 A branch has its own Serializer,
 so that a quad pattern without graph is the default graph
-and a branch can route to its own targets.
+and a branch routes to its own targets.
+The Serializer writes to the Target of each logical target of the branch's term maps,
+their datatype and language maps included,
+or else to the default Target, which has no description.
+A join's triple goes to the targets of the child's term maps only,
+since the parent's subject map routes the parent's own triples (RML-IO, overriding targets).
+Equal logical targets, by value, share one Target.
+A Target's description is its file path and root, its encoding and compression,
+which RML-IO puts on the `rml:Target`,
+and its serialization, a W3C format IRI, N-Quads by default.
 The Source has one field per distinct query of the branch's term maps (Algorithm 2), named `q:<query>`;
 a CSV or SQL column, a SPARQL variable
 and a JSONPath without wildcard, recursive descent, filter, union or slice are single-valued.

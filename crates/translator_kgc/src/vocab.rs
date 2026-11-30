@@ -32,6 +32,7 @@ iris! { "http://w3id.org/rml/":
     LANGUAGE_MAP = "languageMap",
     LITERAL = "Literal",
     LOGICAL_SOURCE = "logicalSource",
+    LOGICAL_TARGET = "logicalTarget",
     MAPPING_DIRECTORY = "MappingDirectory",
     NAMESPACE = "namespace",
     NAMESPACE_PREFIX = "namespacePrefix",
@@ -47,10 +48,12 @@ iris! { "http://w3id.org/rml/":
     REFERENCE_FORMULATION = "referenceFormulation",
     RELATIVE_PATH_SOURCE = "RelativePathSource",
     ROOT = "root",
+    SERIALIZATION = "serialization",
     SOURCE = "source",
     SQL2008_QUERY = "SQL2008Query",
     SQL2008_TABLE = "SQL2008Table",
     SUBJECT_MAP = "subjectMap",
+    TARGET = "target",
     TEMPLATE = "template",
     TERM_TYPE = "termType",
     UNSAFE_IRI = "UnsafeIRI",
@@ -125,6 +128,14 @@ pub const KAFKA_GROUP_ID: NamedNodeRef<'static> =
     NamedNodeRef::new_unchecked("http://example.org/kafka/groupId");
 
 iris! { "http://www.w3.org/ns/formats/":
+    JSON_LD = "JSON-LD",
+    N3 = "N3",
+    N_QUADS = "N-Quads",
+    N_TRIPLES = "N-Triples",
+    RDF_JSON = "RDF_JSON",
+    RDF_XML = "RDF_XML",
+    TRIG = "TriG",
+    TURTLE = "Turtle",
     SPARQL_RESULTS_CSV = "SPARQL_Results_CSV",
     SPARQL_RESULTS_JSON = "SPARQL_Results_JSON",
     SPARQL_RESULTS_TSV = "SPARQL_Results_TSV",
@@ -138,6 +149,11 @@ pub const SPARQL_RESULTS: [NamedNodeRef<'static>; 4] = [
     SPARQL_RESULTS_JSON,
     SPARQL_RESULTS_TSV,
     SPARQL_RESULTS_XML,
+];
+
+/// The W3C format IRIs of the RDF serializations a logical target may name.
+pub const RDF_SERIALIZATIONS: [NamedNodeRef<'static>; 8] = [
+    JSON_LD, N3, N_QUADS, N_TRIPLES, RDF_JSON, RDF_XML, TRIG, TURTLE,
 ];
 
 pub use normalizer::{

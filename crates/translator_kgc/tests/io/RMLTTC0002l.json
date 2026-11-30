@@ -1,14 +1,349 @@
 {
-  "errors": [
+  "edges": [
     {
-      "code": "feature",
-      "kind": "Unsupported",
-      "message": "the property <http://w3id.org/rml/logicalTarget> is not translated yet"
+      "from": "Source_1",
+      "to": "Extend_2"
     },
     {
-      "code": "feature",
-      "kind": "Unsupported",
-      "message": "the property <http://w3id.org/rml/logicalTarget> is not translated yet"
+      "from": "Extend_2",
+      "to": "Project_3"
+    },
+    {
+      "from": "Project_3",
+      "to": "Serializer_4"
+    },
+    {
+      "from": "Serializer_4",
+      "to": "Target_5"
+    },
+    {
+      "from": "Source_6",
+      "to": "Extend_7"
+    },
+    {
+      "from": "Extend_7",
+      "to": "Project_8"
+    },
+    {
+      "from": "Project_8",
+      "to": "Serializer_9"
+    },
+    {
+      "from": "Serializer_9",
+      "to": "Target_10"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "Target_0",
+      "operator": {
+        "config": {
+          "default": true
+        },
+        "type": "Target"
+      }
+    },
+    {
+      "id": "Source_1",
+      "operator": {
+        "config": {
+          "access": {
+            "path": "Friends.json",
+            "root": "MappingDirectory",
+            "type": "File"
+          },
+          "fields": [
+            {
+              "attribute": "q:$.age",
+              "reference": "$.age",
+              "single_valued": true
+            },
+            {
+              "attribute": "q:$.id",
+              "reference": "$.id",
+              "single_valued": true
+            }
+          ],
+          "iterator": "$[*]",
+          "query_language": "http://w3id.org/rml/JSONPath"
+        },
+        "type": "Source"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n8"
+      ]
+    },
+    {
+      "id": "Extend_2",
+      "operator": {
+        "config": {
+          "pairs": [
+            {
+              "attribute": "subject",
+              "expression": {
+                "base": "http://example.com/base/",
+                "inner": {
+                  "encoding": "IriSafe",
+                  "pieces": [
+                    {
+                      "text": "http://example.org/"
+                    },
+                    {
+                      "attribute": "q:$.id"
+                    }
+                  ],
+                  "type": "Template"
+                },
+                "type": "Iri"
+              },
+              "origin": [
+                "http://example.com/rules/#TriplesMap",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n1"
+              ]
+            },
+            {
+              "attribute": "predicate",
+              "expression": {
+                "term": {
+                  "iri": "http://xmlns.com/foaf/0.1/age"
+                },
+                "type": "Constant"
+              },
+              "origin": [
+                "http://example.com/rules/#TriplesMap",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n10",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n4"
+              ]
+            },
+            {
+              "attribute": "object",
+              "expression": {
+                "datatype": {
+                  "term": {
+                    "iri": "http://www.w3.org/2001/XMLSchema#integer"
+                  },
+                  "type": "Constant"
+                },
+                "inner": {
+                  "attribute": "q:$.age",
+                  "type": "Reference"
+                },
+                "type": "Literal"
+              },
+              "origin": [
+                "http://example.com/rules/#TriplesMap",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n10",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n5"
+              ]
+            }
+          ]
+        },
+        "type": "Extend"
+      }
+    },
+    {
+      "id": "Project_3",
+      "operator": {
+        "config": {
+          "attributes": [
+            "subject",
+            "predicate",
+            "object"
+          ]
+        },
+        "type": "Project"
+      }
+    },
+    {
+      "id": "Serializer_4",
+      "operator": {
+        "config": {
+          "patterns": [
+            {
+              "object": {
+                "attribute": "object"
+              },
+              "origin": [
+                "http://example.com/rules/#TriplesMap",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n10"
+              ],
+              "predicate": {
+                "attribute": "predicate"
+              },
+              "subject": {
+                "attribute": "subject"
+              }
+            }
+          ]
+        },
+        "type": "Serializer"
+      },
+      "origin": [
+        "http://example.com/rules/#TriplesMap"
+      ]
+    },
+    {
+      "id": "Target_5",
+      "operator": {
+        "config": {
+          "access": {
+            "path": "./dump2.nq",
+            "root": "CurrentWorkingDirectory",
+            "type": "File"
+          },
+          "default": false,
+          "serialization": "http://www.w3.org/ns/formats/N-Quads"
+        },
+        "type": "Target"
+      }
+    },
+    {
+      "id": "Source_6",
+      "operator": {
+        "config": {
+          "access": {
+            "path": "Friends.json",
+            "root": "MappingDirectory",
+            "type": "File"
+          },
+          "fields": [
+            {
+              "attribute": "q:$.id",
+              "reference": "$.id",
+              "single_valued": true
+            },
+            {
+              "attribute": "q:$.name",
+              "reference": "$.name",
+              "single_valued": true
+            }
+          ],
+          "iterator": "$[*]",
+          "query_language": "http://w3id.org/rml/JSONPath"
+        },
+        "type": "Source"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n8"
+      ]
+    },
+    {
+      "id": "Extend_7",
+      "operator": {
+        "config": {
+          "pairs": [
+            {
+              "attribute": "subject",
+              "expression": {
+                "base": "http://example.com/base/",
+                "inner": {
+                  "encoding": "IriSafe",
+                  "pieces": [
+                    {
+                      "text": "http://example.org/"
+                    },
+                    {
+                      "attribute": "q:$.id"
+                    }
+                  ],
+                  "type": "Template"
+                },
+                "type": "Iri"
+              },
+              "origin": [
+                "http://example.com/rules/#TriplesMap",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n1"
+              ]
+            },
+            {
+              "attribute": "predicate",
+              "expression": {
+                "term": {
+                  "iri": "http://xmlns.com/foaf/0.1/name"
+                },
+                "type": "Constant"
+              },
+              "origin": [
+                "http://example.com/rules/#TriplesMap",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n11",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n6"
+              ]
+            },
+            {
+              "attribute": "object",
+              "expression": {
+                "inner": {
+                  "attribute": "q:$.name",
+                  "type": "Reference"
+                },
+                "type": "Literal"
+              },
+              "origin": [
+                "http://example.com/rules/#TriplesMap",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n11",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n0"
+              ]
+            }
+          ]
+        },
+        "type": "Extend"
+      }
+    },
+    {
+      "id": "Project_8",
+      "operator": {
+        "config": {
+          "attributes": [
+            "subject",
+            "predicate",
+            "object"
+          ]
+        },
+        "type": "Project"
+      }
+    },
+    {
+      "id": "Serializer_9",
+      "operator": {
+        "config": {
+          "patterns": [
+            {
+              "object": {
+                "attribute": "object"
+              },
+              "origin": [
+                "http://example.com/rules/#TriplesMap",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n11"
+              ],
+              "predicate": {
+                "attribute": "predicate"
+              },
+              "subject": {
+                "attribute": "subject"
+              }
+            }
+          ]
+        },
+        "type": "Serializer"
+      },
+      "origin": [
+        "http://example.com/rules/#TriplesMap"
+      ]
+    },
+    {
+      "id": "Target_10",
+      "operator": {
+        "config": {
+          "access": {
+            "path": "./dump1.nq",
+            "root": "CurrentWorkingDirectory",
+            "type": "File"
+          },
+          "default": false,
+          "serialization": "http://www.w3.org/ns/formats/N-Quads"
+        },
+        "type": "Target"
+      }
     }
   ]
 }

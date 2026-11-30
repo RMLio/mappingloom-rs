@@ -7,10 +7,12 @@
 //! an Extend that binds its subject, predicate, object and graph
 //! (for a referencing object map, the object after a Join with the parent's Source),
 //! a Project
-//! and a Serializer, which writes to the default Target.
+//! and a Serializer, which writes to the Targets of the triples map's logical
+//! targets, or else to the default Target.
 
 mod mapping;
 mod source;
+mod target;
 mod term_map;
 mod triples_map;
 mod vocab;
@@ -119,11 +121,31 @@ pub fn translate(
     }
     branches.sort_by_cached_key(|branch| format!("{branch:?}"));
     let mut plan = Plan::new();
-    let target =
-        plan.add(Operator::Target(TargetOp { default: true }), vec![]);
+    let default = TargetOp {
+        default: true,
+        description: None,
+    };
+    // Equal logical targets share one Target, which writes each quad once.
+    let mut targets =
+        vec![(default.clone(), plan.add(Operator::Target(default), vec![]))];
     for branch in branches {
+        let mut routes = branch.targets.clone();
+        if routes.is_empty() {
+            routes.push(targets[0].0.clone());
+        }
         let serializer = branch.add_to(&mut plan);
-        plan.connect(serializer, target);
+        for route in routes {
+            let target = match targets.iter().find(|(op, _)| *op == route) {
+                Some((_, node)) => *node,
+                None => {
+                    let node =
+                        plan.add(Operator::Target(route.clone()), vec![]);
+                    targets.push((route, node));
+                    node
+                }
+            };
+            plan.connect(serializer, target);
+        }
     }
     Ok(plan)
 }

@@ -86,13 +86,13 @@ pub fn source(
 
 /// Why a source can't be translated: a feature the translator doesn't
 /// handle yet, or a description that RML-IO doesn't allow.
-enum Failure {
+pub(crate) enum Failure {
     Unsupported(String),
     Invalid(String),
 }
 
 impl Failure {
-    fn into_error(
+    pub(crate) fn into_error(
         self,
         unsupported: &impl Fn(String) -> Error,
         invalid: &impl Fn(String) -> Error,
@@ -208,20 +208,10 @@ fn describe(
             .ok_or_else(|| {
                 Failure::Invalid("a file path source has a path".into())
             })?;
-        let root = match mapping.object(description, vocab::ROOT) {
-            Some(root) if root == vocab::MAPPING_DIRECTORY.into() => {
-                Root::MappingDirectory
-            }
-            // RML-IO's default root is the current working directory.
-            None => Root::CurrentWorkingDirectory,
-            Some(root) if root == vocab::CURRENT_WORKING_DIRECTORY.into() => {
-                Root::CurrentWorkingDirectory
-            }
-            Some(root) => {
-                return Err(Failure::Invalid(format!("unknown root {root}")))
-            }
-        };
-        Access::File { path, root }
+        Access::File {
+            path,
+            root: root(mapping, description)?,
+        }
     } else if is(vocab::CSVW_TABLE) {
         rml(&[])?;
         only(
@@ -294,10 +284,10 @@ fn describe(
         only(description, vocab::DCAT, &[vocab::DCAT_DOWNLOAD_URL])?;
         let url = text(mapping.object(description, vocab::DCAT_DOWNLOAD_URL))
             .ok_or_else(|| {
-                Failure::Unsupported(
-                    "a DCAT distribution without dcat:downloadURL".into(),
-                )
-            })?;
+            Failure::Unsupported(
+                "a DCAT distribution without dcat:downloadURL".into(),
+            )
+        })?;
         url_access(url, None)
     } else if is(vocab::TD_THING) {
         rml(&[])?;
@@ -326,29 +316,51 @@ fn describe(
     if let Some(encoding) = mapping.object(description, vocab::ENCODING) {
         source.encoding = Some(rml_encoding(encoding)?);
     }
-    source.compression = match mapping.object(description, vocab::COMPRESSION) {
-        None => None,
+    source.compression = compression(mapping, description)?;
+    Ok(())
+}
+
+/// The root of a file path description;
+/// RML-IO's default is the current working directory.
+pub(crate) fn root(
+    mapping: &Mapping,
+    description: NamedOrBlankNodeRef<'_>,
+) -> Result<Root, Failure> {
+    match mapping.object(description, vocab::ROOT) {
+        None => Ok(Root::CurrentWorkingDirectory),
+        Some(root) if root == vocab::MAPPING_DIRECTORY.into() => {
+            Ok(Root::MappingDirectory)
+        }
+        Some(root) if root == vocab::CURRENT_WORKING_DIRECTORY.into() => {
+            Ok(Root::CurrentWorkingDirectory)
+        }
+        Some(root) => Err(Failure::Invalid(format!("unknown root {root}"))),
+    }
+}
+
+/// The compression of a source or target description; absent for none.
+pub(crate) fn compression(
+    mapping: &Mapping,
+    description: NamedOrBlankNodeRef<'_>,
+) -> Result<Option<Compression>, Failure> {
+    match mapping.object(description, vocab::COMPRESSION) {
+        None => Ok(None),
         Some(TermRef::NamedNode(compression)) => {
             match compression.as_str().strip_prefix(vocab::RML) {
-                Some("none") => None,
-                Some("gzip") => Some(Compression::Gzip),
-                Some("zip") => Some(Compression::Zip),
-                Some("targz") => Some(Compression::TarGzip),
-                Some("tarxz") => Some(Compression::TarXz),
-                _ => {
-                    return Err(Failure::Unsupported(format!(
-                        "the compression {compression}"
-                    )))
-                }
+                Some("none") => Ok(None),
+                Some("gzip") => Ok(Some(Compression::Gzip)),
+                Some("zip") => Ok(Some(Compression::Zip)),
+                Some("targz") => Ok(Some(Compression::TarGzip)),
+                Some("tarxz") => Ok(Some(Compression::TarXz)),
+                _ => Err(Failure::Unsupported(format!(
+                    "the compression {compression}"
+                ))),
             }
         }
-        Some(other) => {
-            return Err(Failure::Invalid(format!(
-                "the compression {other} is not an IRI"
-            )))
-        }
-    };
-    Ok(())
+        Some(other) => Err(Failure::Invalid(format!(
+            "the compression {other} is not an IRI"
+        ))),
+    }
 }
 
 /// The CSV dialect of a CSVW table; its `csvw:encoding` is the source's
@@ -519,7 +531,7 @@ fn url_access(url: String, content_type: Option<String>) -> Access {
 }
 
 /// The name of an RML-IO encoding, such as `UTF-8` for `rml:UTF-8`.
-fn rml_encoding(encoding: TermRef<'_>) -> Result<String, Failure> {
+pub(crate) fn rml_encoding(encoding: TermRef<'_>) -> Result<String, Failure> {
     match encoding {
         TermRef::NamedNode(iri) => iri
             .as_str()

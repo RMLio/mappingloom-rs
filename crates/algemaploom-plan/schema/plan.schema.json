@@ -957,11 +957,61 @@
       ],
       "type": "object"
     },
+    "TargetAccess": {
+      "description": "Where a Target writes.",
+      "oneOf": [
+        {
+          "description": "A file, at `path` relative to `root`.",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "root": {
+              "$ref": "#/$defs/Root"
+            },
+            "type": {
+              "const": "File",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "path",
+            "root"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "TargetOp": {
-      "description": "Writes the set of the quads of its inputs.\nThe default Target takes its destination and serialization from the engine.",
+      "description": "Writes the set of the quads of its inputs.\nThe default Target has no description:\nit takes its destination and serialization from the engine.",
       "properties": {
+        "access": {
+          "$ref": "#/$defs/TargetAccess"
+        },
+        "compression": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Compression"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "default": {
           "type": "boolean"
+        },
+        "encoding": {
+          "description": "The name of the character encoding, such as `UTF-16`;\nabsent for UTF-8.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "serialization": {
+          "description": "The IRI of the serialization, a W3C format such as\n`http://www.w3.org/ns/formats/N-Quads`.",
+          "type": "string"
         }
       },
       "required": [

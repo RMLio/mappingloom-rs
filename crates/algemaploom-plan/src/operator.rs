@@ -254,8 +254,34 @@ pub enum Position {
 }
 
 /// Writes the set of the quads of its inputs.
-/// The default Target takes its destination and serialization from the engine.
+/// The default Target has no description:
+/// it takes its destination and serialization from the engine.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct TargetOp {
     pub default: bool,
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub description: Option<TargetDescription>,
+}
+
+/// Where and how a Target that is not the default writes.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct TargetDescription {
+    pub access: TargetAccess,
+    /// The IRI of the serialization, a W3C format such as
+    /// `http://www.w3.org/ns/formats/N-Quads`.
+    pub serialization: String,
+    /// The name of the character encoding, such as `UTF-16`;
+    /// absent for UTF-8.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub encoding: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compression: Option<Compression>,
+}
+
+/// Where a Target writes.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[serde(tag = "type")]
+pub enum TargetAccess {
+    /// A file, at `path` relative to `root`.
+    File { path: String, root: Root },
 }

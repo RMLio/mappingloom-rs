@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 ### Added
+- `translator_kgc` translates logical targets on file paths, with their serialization, encoding and compression: each branch writes to the Targets of its term maps' logical targets, a join's triple to the child's, or else to the default Target; equal logical targets share one Target. A plan's Target other than the default has `access`, `serialization`, `encoding` and `compression` (see HANDBOOK: The canonical pipeline).
 - `translator_kgc` translates every source of RML-IO and rml-io-registry except MQTT: file paths with encoding, compression and null values, XPath namespaces, CSVW tables with their dialect, D2RQ databases with SQL tables and queries, SPARQL endpoints and SPARQL queries on RDF files, DCAT distributions, and WoT Things over HTTP, Kafka and WebSocket; joins of Kafka or WebSocket sources are *unsupported*. A plan's Source has `Url`, `Database`, `SparqlEndpoint`, `Kafka` and `WebSocket` access, and `namespaces`, `encoding`, `compression` and `dialect` (see HANDBOOK: The canonical pipeline).
 
 ### Changed

@@ -13,7 +13,8 @@ pub use expression::{Encoding, Expression, Piece, Term};
 pub use operator::{
     Access, Compression, Dialect, ExtendOp, ExtendPair, Field, JoinKind,
     JoinOp, JoinPair, Namespace, Operator, Position, ProjectOp, QuadPattern,
-    RenameOp, RenamePair, Root, SerializerOp, SourceOp, TargetOp,
+    RenameOp, RenamePair, Root, SerializerOp, SourceOp, TargetAccess,
+    TargetDescription, TargetOp,
 };
 pub use plan::{Edge, InputRole, Node, NodeIndex, Plan, PlanDocument};
 

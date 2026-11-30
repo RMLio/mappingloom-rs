@@ -9,9 +9,11 @@ use std::collections::BTreeMap;
 
 use algemaploom_plan::{Encoding, Expression, Piece, Term};
 use oxigraph::model::vocab::xsd;
-use oxigraph::model::{NamedNodeRef, NamedOrBlankNodeRef, TermRef};
+use oxigraph::model::{
+    NamedNodeRef, NamedOrBlankNode, NamedOrBlankNodeRef, TermRef,
+};
 
-use crate::mapping::{string, Mapping};
+use crate::mapping::{as_node, string, Mapping};
 use crate::{vocab, Error, ErrorKind};
 
 /// The position of a term map, which decides the terms it may give.
@@ -28,15 +30,17 @@ pub enum Role {
     Key,
 }
 
-/// What the term maps of one triples map share: the base IRI and the
+/// What the term maps of one triples map share: the base IRI, the
 /// attributes of their queries, which become the fields of the Source
-/// (Algorithm 2). Every attribute starts with `prefix`, so that the parent
-/// side of a join has attributes of its own.
+/// (Algorithm 2), and their logical targets. Every attribute starts with
+/// `prefix`, so that the parent side of a join has attributes of its own.
 pub struct Context {
     pub base_iri: Option<String>,
     pub prefix: &'static str,
     /// Each query with its attribute.
     pub queries: BTreeMap<String, String>,
+    /// The logical targets of the term maps, each once.
+    pub targets: Vec<NamedOrBlankNode>,
 }
 
 impl Context {
@@ -45,6 +49,7 @@ impl Context {
             base_iri,
             prefix,
             queries: BTreeMap::new(),
+            targets: Vec::new(),
         }
     }
 
@@ -71,6 +76,7 @@ const KNOWN: &[NamedNodeRef<'static>] = &[
     vocab::TERM_TYPE,
     vocab::DATATYPE_MAP,
     vocab::LANGUAGE_MAP,
+    vocab::LOGICAL_TARGET,
 ];
 
 /// The term types that give an IRI.
@@ -111,6 +117,22 @@ pub fn expression(
     mapping
         .only_known_properties(map, KNOWN)
         .map_err(|message| error(ErrorKind::Unsupported, "feature", message))?;
+    for target in mapping.objects(map, vocab::LOGICAL_TARGET) {
+        // a join condition's maps are expression maps, which have no target
+        let target =
+            as_node(target)
+                .filter(|_| role != Role::Key)
+                .ok_or_else(|| {
+                    mapping_error(
+                        "logical-target",
+                        "only a term map has a logical target, which is a node"
+                            .into(),
+                    )
+                })?;
+        if !context.targets.iter().any(|known| known.as_ref() == target) {
+            context.targets.push(target.into_owned());
+        }
+    }
     let mut values = [vocab::CONSTANT, vocab::REFERENCE, vocab::TEMPLATE]
         .into_iter()
         .flat_map(|property| {

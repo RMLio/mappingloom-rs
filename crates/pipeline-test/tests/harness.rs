@@ -102,8 +102,13 @@ fn core_plan_is_valid() {
         }),
         vec![tm.into()],
     );
-    let target =
-        plan.add(Operator::Target(TargetOp { default: true }), vec![]);
+    let target = plan.add(
+        Operator::Target(TargetOp {
+            default: true,
+            description: None,
+        }),
+        vec![],
+    );
     plan.connect(source, extend);
     plan.connect(extend, project);
     plan.connect(project, serializer);

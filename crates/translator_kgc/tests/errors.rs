@@ -99,9 +99,20 @@ fn every_term_map_error_is_reported() {
                  rml:logicalTarget [ rml:target [] ] ] ]"
         ),
         [
-            (ErrorKind::Mapping, "invalid-template"),
-            (ErrorKind::Unsupported, "feature")
+            (ErrorKind::Unsupported, "target"),
+            (ErrorKind::Mapping, "invalid-template")
         ]
+    );
+}
+
+#[test]
+fn a_logical_target_is_a_node_on_a_term_map() {
+    assert_eq!(
+        error_codes(
+            "[ rml:constant <http://example.com/s> ; rml:logicalTarget \"t\" ]",
+            "[ rml:predicate <http://example.com/p> ; rml:object 1 ]"
+        ),
+        [(ErrorKind::Mapping, "logical-target")]
     );
 }
 

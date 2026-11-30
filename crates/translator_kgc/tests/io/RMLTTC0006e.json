@@ -1,9 +1,9 @@
 {
   "errors": [
     {
-      "code": "feature",
+      "code": "target",
       "kind": "Unsupported",
-      "message": "the property <http://w3id.org/rml/logicalTarget> is not translated yet"
+      "message": "the property <http://w3id.org/rml/compression> is not translated yet"
     }
   ]
 }

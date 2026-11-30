@@ -1,0 +1,99 @@
+//! The Targets of a logical target: where and how a triples map's quads are
+//! written, besides the default Target.
+
+use algemaploom_plan::{TargetAccess, TargetDescription, TargetOp};
+use oxigraph::model::vocab::rdf;
+use oxigraph::model::{NamedOrBlankNodeRef, TermRef};
+
+use crate::mapping::{string, Mapping};
+use crate::source::{compression, rml_encoding, root, Failure};
+use crate::{vocab, Error, ErrorKind};
+
+/// The Target of the logical target `logical_target`: its target
+/// description, a file path for now, with the description's encoding and
+/// compression (RML-IO puts them on the `rml:Target`), and its
+/// serialization, N-Quads by default.
+pub fn target(
+    mapping: &Mapping,
+    logical_target: NamedOrBlankNodeRef<'_>,
+) -> Result<TargetOp, Error> {
+    let origin = mapping.origin(logical_target);
+    let error = |kind, message: String| {
+        Error::new(kind, "target", message).at(origin.clone())
+    };
+    describe(mapping, logical_target).map_err(|failure| {
+        failure.into_error(
+            &|message| error(ErrorKind::Unsupported, message),
+            &|message| error(ErrorKind::Mapping, message),
+        )
+    })
+}
+
+fn describe(
+    mapping: &Mapping,
+    logical_target: NamedOrBlankNodeRef<'_>,
+) -> Result<TargetOp, Failure> {
+    mapping
+        .only_known_properties(
+            logical_target,
+            &[vocab::TARGET, vocab::SERIALIZATION],
+        )
+        .map_err(Failure::Unsupported)?;
+    let description =
+        mapping.node(logical_target, vocab::TARGET).ok_or_else(|| {
+            Failure::Invalid("a logical target has a target".into())
+        })?;
+    let serialization =
+        match mapping.object(logical_target, vocab::SERIALIZATION) {
+            None => vocab::N_QUADS,
+            Some(TermRef::NamedNode(format))
+                if vocab::RDF_SERIALIZATIONS.contains(&format) =>
+            {
+                format
+            }
+            Some(other) => {
+                return Err(Failure::Unsupported(format!(
+                    "the serialization {other}"
+                )))
+            }
+        };
+    let types = mapping.objects(description, rdf::TYPE);
+    if !types.contains(&vocab::FILE_PATH.into()) {
+        return Err(Failure::Unsupported(
+            "a target description other than a file path".into(),
+        ));
+    }
+    mapping
+        .only_known_properties(
+            description,
+            &[
+                vocab::PATH,
+                vocab::ROOT,
+                vocab::ENCODING,
+                vocab::COMPRESSION,
+            ],
+        )
+        .map_err(Failure::Unsupported)?;
+    let path =
+        string(mapping.object(description, vocab::PATH)).ok_or_else(|| {
+            Failure::Invalid("a file path target has a path".into())
+        })?;
+    let encoding = match mapping.object(description, vocab::ENCODING) {
+        Some(encoding) => Some(rml_encoding(encoding)?),
+        None => None,
+    }
+    // UTF-8 is the default, so it is left out
+    .filter(|encoding| encoding != "UTF-8");
+    Ok(TargetOp {
+        default: false,
+        description: Some(TargetDescription {
+            access: TargetAccess::File {
+                path,
+                root: root(mapping, description)?,
+            },
+            serialization: serialization.as_str().into(),
+            encoding,
+            compression: compression(mapping, description)?,
+        }),
+    })
+}

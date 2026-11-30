@@ -3,7 +3,7 @@
 use algemaploom_plan::{
     ExtendOp, ExtendPair, InputRole, JoinKind, JoinOp, JoinPair, NodeIndex,
     Operator, Plan, Position, ProjectOp, QuadPattern, RenameOp, RenamePair,
-    SerializerOp, SourceOp,
+    SerializerOp, SourceOp, TargetOp,
 };
 use oxigraph::model::NamedOrBlankNodeRef;
 
@@ -23,6 +23,8 @@ pub struct Branch {
     join: Option<Join>,
     serializer: SerializerOp,
     origin: Vec<String>,
+    /// The Targets of its term maps; none for the default Target.
+    pub targets: Vec<TargetOp>,
 }
 
 /// The parent side of a referencing object map: the parent's Source, with
@@ -43,10 +45,8 @@ struct Join {
 impl Branch {
     /// Adds the branch to the plan, and returns its Serializer.
     pub fn add_to(self, plan: &mut Plan) -> NodeIndex {
-        let source = plan.add(
-            Operator::Source(Box::new(self.source)),
-            self.source_origin,
-        );
+        let source = plan
+            .add(Operator::Source(Box::new(self.source)), self.source_origin);
         let extend = plan.add(Operator::Extend(self.extend), vec![]);
         plan.connect(source, extend);
         let tuples = match self.join {
@@ -226,6 +226,15 @@ pub fn translate(
         }
         None => None,
     };
+    // A join's triple goes to the targets of the child's term maps only:
+    // the parent's subject map was read in a context of its own (S9).
+    let mut targets = Vec::new();
+    for target in &context.targets {
+        match crate::target::target(mapping, target.as_ref()) {
+            Ok(target) => targets.push(target),
+            Err(error) => errors.push(error),
+        }
+    }
     let (source, source_origin) =
         match crate::source::source(mapping, triples_map, &context.queries) {
             Ok(source) if errors.is_empty() => source,
@@ -267,6 +276,7 @@ pub fn translate(
             patterns: vec![pattern],
         },
         origin: vec![tm_origin],
+        targets,
     })
 }
 
