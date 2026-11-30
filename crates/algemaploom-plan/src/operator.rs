@@ -11,7 +11,8 @@ use crate::expression::{Expression, Term};
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 #[serde(tag = "type", content = "config")]
 pub enum Operator {
-    Source(SourceOp),
+    // boxed, since a Source is much larger than the other operators
+    Source(Box<SourceOp>),
     Extend(ExtendOp),
     Project(ProjectOp),
     Rename(RenameOp),
@@ -25,15 +26,29 @@ pub enum Operator {
 /// Yields one tuple per record:
 /// `#`, the record's zero-based position in the iteration,
 /// and each field bound to the list of its query's values.
-#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, JsonSchema)]
 pub struct SourceOp {
     pub access: Access,
-    /// The IRI of the query language of the iterator and the field references, such as JSONPath;
+    /// The IRI of the query language of the iterator and the field references:
+    /// a reference formulation such as JSONPath, CSV or SQL2008Query,
+    /// or a SPARQL result format, whose iterator is a SPARQL query;
     /// absent for `OneRecord` access.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub query_language: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub iterator: Option<String>,
+    /// The prefixes that XPath queries use.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub namespaces: Vec<Namespace>,
+    /// The name of the character encoding of the data, such as `UTF-16`;
+    /// absent for the format's default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub encoding: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compression: Option<Compression>,
+    /// The CSV dialect of a CSVW table.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dialect: Option<Dialect>,
     /// The values that stand for no value, besides the format's own null.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub null_values: Vec<String>,
@@ -41,13 +56,54 @@ pub struct SourceOp {
 }
 
 /// Where a Source reads its records.
-#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+/// A Source with `Kafka` or `WebSocket` access is unbounded:
+/// each message is a document of its own.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, JsonSchema)]
 #[serde(tag = "type")]
 pub enum Access {
     /// A file, at `path` relative to `root`.
     File { path: String, root: Root },
+    /// A document on the web, read with an HTTP GET.
+    Url {
+        url: String,
+        /// The media type to request.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        content_type: Option<String>,
+    },
+    /// A relational database; the iterator is a table name or an SQL query.
+    Database {
+        /// The JDBC connection URL.
+        dsn: String,
+        /// The class name of the JDBC driver.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        driver: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        username: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        password: Option<String>,
+    },
+    /// A SPARQL endpoint; the iterator is the query.
+    SparqlEndpoint { endpoint: String },
+    /// The messages of a Kafka topic.
+    Kafka {
+        /// The bootstrap servers, as `host:port` pairs separated by commas.
+        brokers: String,
+        topic: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        group_id: Option<String>,
+    },
+    /// The messages of a WebSocket.
+    WebSocket { url: String },
     /// One record without values.
+    #[default]
     OneRecord,
+}
+
+impl Access {
+    /// Whether the access ends: every access but one of messages.
+    pub fn bounded(&self) -> bool {
+        !matches!(self, Access::Kafka { .. } | Access::WebSocket { .. })
+    }
 }
 
 /// The directory a relative file path starts from.
@@ -55,6 +111,40 @@ pub enum Access {
 pub enum Root {
     MappingDirectory,
     CurrentWorkingDirectory,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+pub enum Compression {
+    Gzip,
+    Zip,
+    TarGzip,
+    TarXz,
+}
+
+/// A prefix of XPath queries and the namespace IRI it stands for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Namespace {
+    pub prefix: String,
+    pub iri: String,
+}
+
+/// The CSV dialect of a CSVW table (CSVW `csvw:Dialect`);
+/// an absent property takes the CSVW default.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, JsonSchema)]
+pub struct Dialect {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delimiter: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quote_char: Option<String>,
+    /// Whether the first row names the columns.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub header: Option<bool>,
+    /// `true`, `false`, `start` or `end`: which whitespace around a cell is removed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trim: Option<String>,
+    /// A row that starts with it is a comment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comment_prefix: Option<String>,
 }
 
 /// A list field: the attribute bound to the values of a query per record.

@@ -1,0 +1,19 @@
+{
+  "errors": [
+    {
+      "code": "feature",
+      "kind": "Unsupported",
+      "message": "the property <http://w3id.org/rml/logicalTarget> is not translated yet"
+    },
+    {
+      "code": "feature",
+      "kind": "Unsupported",
+      "message": "the property <http://w3id.org/rml/logicalTarget> is not translated yet"
+    },
+    {
+      "code": "feature",
+      "kind": "Unsupported",
+      "message": "the property <http://w3id.org/rml/logicalTarget> is not translated yet"
+    }
+  ]
+}

@@ -43,15 +43,19 @@ struct Join {
 impl Branch {
     /// Adds the branch to the plan, and returns its Serializer.
     pub fn add_to(self, plan: &mut Plan) -> NodeIndex {
-        let source =
-            plan.add(Operator::Source(self.source), self.source_origin);
+        let source = plan.add(
+            Operator::Source(Box::new(self.source)),
+            self.source_origin,
+        );
         let extend = plan.add(Operator::Extend(self.extend), vec![]);
         plan.connect(source, extend);
         let tuples = match self.join {
             None => extend,
             Some(join) => {
-                let parent = plan
-                    .add(Operator::Source(join.source), join.source_origin);
+                let parent = plan.add(
+                    Operator::Source(Box::new(join.source)),
+                    join.source_origin,
+                );
                 let rename = plan.add(Operator::Rename(join.rename), vec![]);
                 plan.connect(parent, rename);
                 // A join without conditions has no keys to bind.
@@ -231,6 +235,18 @@ pub fn translate(
                 return Err(errors);
             }
         };
+    if let Some(join) = &join {
+        if !source.access.bounded() || !join.source.access.bounded() {
+            return Err(vec![Error::new(
+                ErrorKind::Unsupported,
+                "unbounded-join",
+                "a referencing object map over a Kafka or WebSocket source: \
+                 joins of streams are deferred"
+                    .into(),
+            )
+            .at(pom_origin.clone())]);
+        }
+    }
 
     let attribute = |name: &str| Position::Attribute {
         attribute: name.into(),

@@ -31,20 +31,20 @@ fn core_plan_is_valid() {
     };
     let mut plan = Plan::new();
     let source = plan.add(
-        Operator::Source(SourceOp {
+        Operator::Source(Box::new(SourceOp {
             access: Access::File {
                 path: "student.json".into(),
                 root: Root::MappingDirectory,
             },
             query_language: Some("http://w3id.org/rml/JSONPath".into()),
             iterator: Some("$.students[*]".into()),
-            null_values: vec![],
             fields: vec![Field {
                 attribute: "name".into(),
                 reference: "$.Name".into(),
                 single_valued: true,
             }],
-        }),
+            ..Default::default()
+        })),
         vec!["http://example.com/base/ls".into()],
     );
     let extend = plan.add(

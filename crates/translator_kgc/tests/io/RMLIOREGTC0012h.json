@@ -1,0 +1,308 @@
+{
+  "edges": [
+    {
+      "from": "Source_1",
+      "to": "Extend_2"
+    },
+    {
+      "from": "Extend_2",
+      "to": "Project_3"
+    },
+    {
+      "from": "Project_3",
+      "to": "Serializer_4"
+    },
+    {
+      "from": "Serializer_4",
+      "to": "Target_0"
+    },
+    {
+      "from": "Source_5",
+      "to": "Extend_6"
+    },
+    {
+      "from": "Extend_6",
+      "to": "Project_7"
+    },
+    {
+      "from": "Project_7",
+      "to": "Serializer_8"
+    },
+    {
+      "from": "Serializer_8",
+      "to": "Target_0"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "Target_0",
+      "operator": {
+        "config": {
+          "default": true
+        },
+        "type": "Target"
+      }
+    },
+    {
+      "id": "Source_1",
+      "operator": {
+        "config": {
+          "access": {
+            "path": "data.csv",
+            "root": "MappingDirectory",
+            "type": "File"
+          },
+          "dialect": {
+            "delimiter": ";"
+          },
+          "fields": [
+            {
+              "attribute": "q:Abstract",
+              "reference": "Abstract",
+              "single_valued": true
+            },
+            {
+              "attribute": "q:GrantNumber",
+              "reference": "GrantNumber",
+              "single_valued": true
+            }
+          ],
+          "query_language": "http://w3id.org/rml/CSV"
+        },
+        "type": "Source"
+      },
+      "origin": [
+        "http://example.com/ns#LogicalSourceGrant"
+      ]
+    },
+    {
+      "id": "Extend_2",
+      "operator": {
+        "config": {
+          "pairs": [
+            {
+              "attribute": "subject",
+              "expression": {
+                "base": "http://example.com/base/",
+                "inner": {
+                  "encoding": "IriSafe",
+                  "pieces": [
+                    {
+                      "text": "http://snf.ch/project/"
+                    },
+                    {
+                      "attribute": "q:GrantNumber"
+                    }
+                  ],
+                  "type": "Template"
+                },
+                "type": "Iri"
+              },
+              "origin": [
+                "http://example.com/ns#ProjectMapping",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n2"
+              ]
+            },
+            {
+              "attribute": "predicate",
+              "expression": {
+                "term": {
+                  "iri": "http://schema.org/description"
+                },
+                "type": "Constant"
+              },
+              "origin": [
+                "http://example.com/ns#ProjectMapping",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n3"
+              ]
+            },
+            {
+              "attribute": "object",
+              "expression": {
+                "inner": {
+                  "attribute": "q:Abstract",
+                  "type": "Reference"
+                },
+                "type": "Literal"
+              },
+              "origin": [
+                "http://example.com/ns#ProjectMapping",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n3",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n1"
+              ]
+            }
+          ]
+        },
+        "type": "Extend"
+      }
+    },
+    {
+      "id": "Project_3",
+      "operator": {
+        "config": {
+          "attributes": [
+            "subject",
+            "predicate",
+            "object"
+          ]
+        },
+        "type": "Project"
+      }
+    },
+    {
+      "id": "Serializer_4",
+      "operator": {
+        "config": {
+          "patterns": [
+            {
+              "object": {
+                "attribute": "object"
+              },
+              "origin": [
+                "http://example.com/ns#ProjectMapping",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n3"
+              ],
+              "predicate": {
+                "attribute": "predicate"
+              },
+              "subject": {
+                "attribute": "subject"
+              }
+            }
+          ]
+        },
+        "type": "Serializer"
+      },
+      "origin": [
+        "http://example.com/ns#ProjectMapping"
+      ]
+    },
+    {
+      "id": "Source_5",
+      "operator": {
+        "config": {
+          "access": {
+            "path": "data.csv",
+            "root": "MappingDirectory",
+            "type": "File"
+          },
+          "dialect": {
+            "delimiter": ";"
+          },
+          "fields": [
+            {
+              "attribute": "q:GrantNumber",
+              "reference": "GrantNumber",
+              "single_valued": true
+            }
+          ],
+          "query_language": "http://w3id.org/rml/CSV"
+        },
+        "type": "Source"
+      },
+      "origin": [
+        "http://example.com/ns#LogicalSourceGrant"
+      ]
+    },
+    {
+      "id": "Extend_6",
+      "operator": {
+        "config": {
+          "pairs": [
+            {
+              "attribute": "subject",
+              "expression": {
+                "base": "http://example.com/base/",
+                "inner": {
+                  "encoding": "IriSafe",
+                  "pieces": [
+                    {
+                      "text": "http://snf.ch/project/"
+                    },
+                    {
+                      "attribute": "q:GrantNumber"
+                    }
+                  ],
+                  "type": "Template"
+                },
+                "type": "Iri"
+              },
+              "origin": [
+                "http://example.com/ns#ProjectMapping",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n2"
+              ]
+            },
+            {
+              "attribute": "predicate",
+              "expression": {
+                "term": {
+                  "iri": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
+                },
+                "type": "Constant"
+              },
+              "origin": [
+                "http://example.com/ns#ProjectMapping",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n2"
+              ]
+            },
+            {
+              "attribute": "object",
+              "expression": {
+                "term": {
+                  "iri": "http://schema.org/ResearchProject"
+                },
+                "type": "Constant"
+              },
+              "origin": [
+                "http://example.com/ns#ProjectMapping",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n2"
+              ]
+            }
+          ]
+        },
+        "type": "Extend"
+      }
+    },
+    {
+      "id": "Project_7",
+      "operator": {
+        "config": {
+          "attributes": [
+            "subject",
+            "predicate",
+            "object"
+          ]
+        },
+        "type": "Project"
+      }
+    },
+    {
+      "id": "Serializer_8",
+      "operator": {
+        "config": {
+          "patterns": [
+            {
+              "object": {
+                "attribute": "object"
+              },
+              "origin": [
+                "http://example.com/ns#ProjectMapping",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n2"
+              ],
+              "predicate": {
+                "attribute": "predicate"
+              },
+              "subject": {
+                "attribute": "subject"
+              }
+            }
+          ]
+        },
+        "type": "Serializer"
+      },
+      "origin": [
+        "http://example.com/ns#ProjectMapping"
+      ]
+    }
+  ]
+}

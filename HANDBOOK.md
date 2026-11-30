@@ -47,7 +47,7 @@ the plan.
 
 ## Agent request contract (for AI agents/LLMs)
 
-<!-- software-handbook contract: 2026-11-18 -->
+<!-- software-handbook contract: 2026-11-30 -->
 
 Every implementation request handled by an AI agent/LLM follows these constraints:
 
@@ -67,7 +67,7 @@ Every implementation request handled by an AI agent/LLM follows these constraint
 - Update existing tests (code or fixtures) in the same patch when the change requires it, and list each update with its reason in the hand-over. Never weaken a test only to make it pass.
 - Update `CHANGELOG.md` for every change, internal ones included (tests, CI, refactoring, removed code): keep `## Unreleased` a short summary of what changed since the last release. A feature that is new since the last release is one Added line, which later fixes update instead of getting lines of their own. Each line covers one concern; changes of the same concern share a line (such as editorial changes, or updated dependency versions). A line states what is true now, without the old behavior; a fix that only removes a divergence that should not have existed (one part behaving unlike the rest) gets a few words in the line of its concern at most.
 - Before handing over, review the patch as the maintainer would (correctness, leaner code and docs, changelog) and fix what you find, so the maintainer's review is the last round.
-- Before a release, review everything changed since the previous release (the code for correctness, the documentation and changelog for accuracy and brevity), check the dependencies (undeclared, outdated, vulnerable), and list the open items that change the released artifact, so they ship in this release.
+- Before a release, review everything changed since the previous release (the code for correctness, the documentation and changelog for accuracy and brevity), check the dependencies (undeclared, outdated, vulnerable, unreleased), and list the open items that change the released artifact, so they ship in this release.
 - Hand over in one short message: what is ready (with a commit message), what needs the maintainer's judgement (each non-obvious removal or changed test, with its evidence), what was verified (commands and results), and the maintainer's next actions in order. Details belong in the changelog and docs.
 - Check whether `README.md` needs updates for user-visible behavior or workflow changes, and update it when needed.
 - Write documentation (this handbook, READMEs, `TODO.md`, `CHANGELOG.md`, code comments) as plain positive statements: say what is true and leave out the contrast ("X, not Y"). Keep a negative only when it is the point itself, such as a prohibition, a warning, or a known limitation. Break the lines of code comments and Markdown at sentence and clause boundaries; a line is as long as its clause.
@@ -261,7 +261,29 @@ A branch has its own Serializer,
 so that a quad pattern without graph is the default graph
 and a branch can route to its own targets.
 The Source has one field per distinct query of the branch's term maps (Algorithm 2), named `q:<query>`;
-a CSV column and a JSONPath without wildcard, recursive descent, filter, union or slice are single-valued.
+a CSV or SQL column, a SPARQL variable
+and a JSONPath without wildcard, recursive descent, filter, union or slice are single-valued.
+The Source's access comes from the type of the logical source's source description:
+`rml:FilePath` or `rml:RelativePathSource` a file,
+`csvw:Table` a file relative to the mapping directory or a URL, with its dialect
+and its `csvw:null` values (rml-io-registry keeps an empty cell as a value, RMLIOREGTC0012h),
+`d2rq:Database` a database, read with SQL2008Table or SQL2008Query,
+`sd:Service` a SPARQL endpoint,
+`dcat:Distribution` its `dcat:downloadURL`,
+and `td:Thing` by the scheme of its one form's target: a URL for HTTP, Kafka or a WebSocket.
+A `file:` URL is a file.
+A Kafka target is `kafka://<brokers>/<topic>`, each broker on port 9092 unless it names one.
+A SPARQL result format as reference formulation makes the iterator a SPARQL query,
+on an endpoint or on an RDF file;
+SQL and SPARQL need the iterator, their table or query.
+The description's properties of its own vocabulary are checked as RML's are,
+and every property of a WoT form,
+so an unread one, such as an HTTP method or header, is *unsupported*;
+MQTT is deferred, so an `mqtt://` target is *unsupported* too.
+rml-io-registry's Kafka case names the consumer group with `http://example.org/kafka/groupId`,
+since WoT has no Kafka binding.
+Joins of streams are deferred,
+so a referencing object map whose child or parent reads Kafka or a WebSocket is *unsupported*.
 A term map is an expression (Algorithm 3):
 a constant is the complete term,
 a template keeps its pieces and the encoding of its term type (IRI-safe for IRI, URI-safe for URI, none otherwise),
@@ -422,11 +444,14 @@ The canonical pipeline's tests use the `pipeline-test` harness:
   algemaploom-plan` rewrites the committed schema; review either diff as a
   fixture change.
 
-`translator_kgc/tests/core.rs` translates every RML-Core case of
-`translator_new_rml`'s `resources/test/rml-core-tests/` with the canonical
-translator, and compares the plan, or the errors, with its snapshot in
-`translator_kgc/tests/core/<case>.json` (`UPDATE_SNAPSHOTS=1` rewrites
+`translator_kgc/tests/modules.rs` translates every case of
+`translator_new_rml`'s `resources/test/rml-core-tests/` and `rml-io-tests/`
+with the canonical translator, with LF line endings,
+and compares the plan, or the errors, with its snapshot in
+`translator_kgc/tests/<module>/<case>.json` (`UPDATE_SNAPSHOTS=1` rewrites
 them).
+`translator_kgc/tests/sources.rs` covers the source descriptions
+that the `rml-io-tests` copy lacks, such as databases and WoT Things.
 
 `translator_rml/resources/` holds RML v1 test mappings (`csv-testcases/`,
 `rml/`, `rmlmapper-custom/`, `rmlstreamer/`), and `translator_shexml/resources/test/`

@@ -11,9 +11,9 @@ mod plan;
 
 pub use expression::{Encoding, Expression, Piece, Term};
 pub use operator::{
-    Access, ExtendOp, ExtendPair, Field, JoinKind, JoinOp, JoinPair, Operator,
-    Position, ProjectOp, QuadPattern, RenameOp, RenamePair, Root, SerializerOp,
-    SourceOp, TargetOp,
+    Access, Compression, Dialect, ExtendOp, ExtendPair, Field, JoinKind,
+    JoinOp, JoinPair, Namespace, Operator, Position, ProjectOp, QuadPattern,
+    RenameOp, RenamePair, Root, SerializerOp, SourceOp, TargetOp,
 };
 pub use plan::{Edge, InputRole, Node, NodeIndex, Plan, PlanDocument};
 

@@ -18,7 +18,8 @@ resolver = "3"
 
 [workspace.package]
 version = "0.10.1-SNAPSHOT"
-authors = ["Sitt Min Oo"]
+authors = ["Sitt Min Oo", "Ben De Meester"]
+license = "MIT"
 edition = "2021"
 
 [workspace.dependencies]

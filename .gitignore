@@ -9,6 +9,7 @@ output/
 !crates/algemaploom-plan/schema/*.json
 !crates/pipeline-test/tests/resources/*.json
 !crates/translator_kgc/tests/core/*.json
+!crates/translator_kgc/tests/io/*.json
 
 test_resources/
 

@@ -16,11 +16,14 @@ iris! { "http://w3id.org/rml/":
     BASE_IRI = "baseIRI",
     BLANK_NODE = "BlankNode",
     CHILD_MAP = "childMap",
+    COMPRESSION = "compression",
     CONSTANT = "constant",
     CSV = "CSV",
     CURRENT_WORKING_DIRECTORY = "CurrentWorkingDirectory",
     DATATYPE_MAP = "datatypeMap",
     DEFAULT_GRAPH = "defaultGraph",
+    ENCODING = "encoding",
+    FILE_PATH = "FilePath",
     GRAPH_MAP = "graphMap",
     IRI = "IRI",
     ITERATOR = "iterator",
@@ -30,6 +33,9 @@ iris! { "http://w3id.org/rml/":
     LITERAL = "Literal",
     LOGICAL_SOURCE = "logicalSource",
     MAPPING_DIRECTORY = "MappingDirectory",
+    NAMESPACE = "namespace",
+    NAMESPACE_PREFIX = "namespacePrefix",
+    NAMESPACE_URL = "namespaceURL",
     NULL = "null",
     OBJECT_MAP = "objectMap",
     PARENT_MAP = "parentMap",
@@ -42,6 +48,8 @@ iris! { "http://w3id.org/rml/":
     RELATIVE_PATH_SOURCE = "RelativePathSource",
     ROOT = "root",
     SOURCE = "source",
+    SQL2008_QUERY = "SQL2008Query",
+    SQL2008_TABLE = "SQL2008Table",
     SUBJECT_MAP = "subjectMap",
     TEMPLATE = "template",
     TERM_TYPE = "termType",
@@ -50,7 +58,87 @@ iris! { "http://w3id.org/rml/":
     URI = "URI",
     VIEW_ON = "viewOn",
     XPATH = "XPath",
+    XPATH_REFERENCE_FORMULATION = "XPathReferenceFormulation",
 }
+
+/// The namespace of CSVW, which describes CSV tables and their dialects.
+pub const CSVW: &str = "http://www.w3.org/ns/csvw#";
+
+iris! { "http://www.w3.org/ns/csvw#":
+    CSVW_COMMENT_PREFIX = "commentPrefix",
+    CSVW_DELIMITER = "delimiter",
+    CSVW_DIALECT = "dialect",
+    CSVW_ENCODING = "encoding",
+    CSVW_HEADER = "header",
+    CSVW_NULL = "null",
+    CSVW_QUOTE_CHAR = "quoteChar",
+    CSVW_TABLE = "Table",
+    CSVW_TRIM = "trim",
+    CSVW_URL = "url",
+}
+
+/// The namespace of D2RQ, which describes database connections.
+pub const D2RQ: &str = "http://www.wiwiss.fu-berlin.de/suhl/bizer/D2RQ/0.1#";
+
+iris! { "http://www.wiwiss.fu-berlin.de/suhl/bizer/D2RQ/0.1#":
+    D2RQ_DATABASE = "Database",
+    D2RQ_JDBC_DRIVER = "jdbcDriver",
+    D2RQ_JDBC_DSN = "jdbcDSN",
+    D2RQ_PASSWORD = "password",
+    D2RQ_USERNAME = "username",
+}
+
+/// The namespace of SPARQL 1.1 Service Description.
+pub const SD: &str = "http://www.w3.org/ns/sparql-service-description#";
+
+iris! { "http://www.w3.org/ns/sparql-service-description#":
+    SD_ENDPOINT = "endpoint",
+    SD_SERVICE = "Service",
+    SD_SUPPORTED_LANGUAGE = "supportedLanguage",
+}
+
+/// The namespace of DCAT.
+pub const DCAT: &str = "http://www.w3.org/ns/dcat#";
+
+iris! { "http://www.w3.org/ns/dcat#":
+    DCAT_DISTRIBUTION = "Distribution",
+    DCAT_DOWNLOAD_URL = "downloadURL",
+}
+
+/// The namespace of the W3C Web of Things Thing Description.
+pub const TD: &str = "https://www.w3.org/2019/wot/td#";
+
+iris! { "https://www.w3.org/2019/wot/td#":
+    TD_HAS_FORM = "hasForm",
+    TD_HAS_PROPERTY_AFFORDANCE = "hasPropertyAffordance",
+    TD_THING = "Thing",
+}
+
+iris! { "https://www.w3.org/2019/wot/hypermedia#":
+    HCTL_FOR_CONTENT_TYPE = "forContentType",
+    HCTL_HAS_TARGET = "hasTarget",
+}
+
+/// The Kafka consumer group of a WoT form, as rml-io-registry's Kafka case
+/// (RMLIOREGTC0009a) names it; WoT has no Kafka binding yet.
+pub const KAFKA_GROUP_ID: NamedNodeRef<'static> =
+    NamedNodeRef::new_unchecked("http://example.org/kafka/groupId");
+
+iris! { "http://www.w3.org/ns/formats/":
+    SPARQL_RESULTS_CSV = "SPARQL_Results_CSV",
+    SPARQL_RESULTS_JSON = "SPARQL_Results_JSON",
+    SPARQL_RESULTS_TSV = "SPARQL_Results_TSV",
+    SPARQL_RESULTS_XML = "SPARQL_Results_XML",
+}
+
+/// The W3C format IRIs of the SPARQL result formats,
+/// the reference formulations of a SPARQL query.
+pub const SPARQL_RESULTS: [NamedNodeRef<'static>; 4] = [
+    SPARQL_RESULTS_CSV,
+    SPARQL_RESULTS_JSON,
+    SPARQL_RESULTS_TSV,
+    SPARQL_RESULTS_XML,
+];
 
 pub use normalizer::{
     ORIGIN as NF_ORIGIN, PARENT_TRIPLES_MAP as NF_PARENT_TRIPLES_MAP,

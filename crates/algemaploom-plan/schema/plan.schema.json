@@ -1,7 +1,7 @@
 {
   "$defs": {
     "Access": {
-      "description": "Where a Source reads its records.",
+      "description": "Where a Source reads its records.\nA Source with `Kafka` or `WebSocket` access is unbounded:\neach message is a document of its own.",
       "oneOf": [
         {
           "description": "A file, at `path` relative to `root`.",
@@ -25,6 +25,129 @@
           "type": "object"
         },
         {
+          "description": "A document on the web, read with an HTTP GET.",
+          "properties": {
+            "content_type": {
+              "description": "The media type to request.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "const": "Url",
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "url"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A relational database; the iterator is a table name or an SQL query.",
+          "properties": {
+            "driver": {
+              "description": "The class name of the JDBC driver.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "dsn": {
+              "description": "The JDBC connection URL.",
+              "type": "string"
+            },
+            "password": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "const": "Database",
+              "type": "string"
+            },
+            "username": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "dsn"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A SPARQL endpoint; the iterator is the query.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "type": {
+              "const": "SparqlEndpoint",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "endpoint"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The messages of a Kafka topic.",
+          "properties": {
+            "brokers": {
+              "description": "The bootstrap servers, as `host:port` pairs separated by commas.",
+              "type": "string"
+            },
+            "group_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "topic": {
+              "type": "string"
+            },
+            "type": {
+              "const": "Kafka",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "brokers",
+            "topic"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The messages of a WebSocket.",
+          "properties": {
+            "type": {
+              "const": "WebSocket",
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "url"
+          ],
+          "type": "object"
+        },
+        {
           "description": "One record without values.",
           "properties": {
             "type": {
@@ -38,6 +161,54 @@
           "type": "object"
         }
       ]
+    },
+    "Compression": {
+      "enum": [
+        "Gzip",
+        "Zip",
+        "TarGzip",
+        "TarXz"
+      ],
+      "type": "string"
+    },
+    "Dialect": {
+      "description": "The CSV dialect of a CSVW table (CSVW `csvw:Dialect`);\nan absent property takes the CSVW default.",
+      "properties": {
+        "comment_prefix": {
+          "description": "A row that starts with it is a comment.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "delimiter": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "header": {
+          "description": "Whether the first row names the columns.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "quote_char": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "trim": {
+          "description": "`true`, `false`, `start` or `end`: which whitespace around a cell is removed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
     },
     "Edge": {
       "description": "An edge from an operator to one that takes its output as input.",
@@ -375,6 +546,22 @@
       ],
       "type": "object"
     },
+    "Namespace": {
+      "description": "A prefix of XPath queries and the namespace IRI it stands for.",
+      "properties": {
+        "iri": {
+          "type": "string"
+        },
+        "prefix": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "prefix",
+        "iri"
+      ],
+      "type": "object"
+    },
     "Node": {
       "properties": {
         "id": {
@@ -702,6 +889,34 @@
         "access": {
           "$ref": "#/$defs/Access"
         },
+        "compression": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Compression"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dialect": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Dialect"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The CSV dialect of a CSVW table."
+        },
+        "encoding": {
+          "description": "The name of the character encoding of the data, such as `UTF-16`;\nabsent for the format's default.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "fields": {
           "items": {
             "$ref": "#/$defs/Field"
@@ -714,6 +929,13 @@
             "null"
           ]
         },
+        "namespaces": {
+          "description": "The prefixes that XPath queries use.",
+          "items": {
+            "$ref": "#/$defs/Namespace"
+          },
+          "type": "array"
+        },
         "null_values": {
           "description": "The values that stand for no value, besides the format's own null.",
           "items": {
@@ -722,7 +944,7 @@
           "type": "array"
         },
         "query_language": {
-          "description": "The IRI of the query language of the iterator and the field references, such as JSONPath;\nabsent for `OneRecord` access.",
+          "description": "The IRI of the query language of the iterator and the field references:\na reference formulation such as JSONPath, CSV or SQL2008Query,\nor a SPARQL result format, whose iterator is a SPARQL query;\nabsent for `OneRecord` access.",
           "type": [
             "string",
             "null"

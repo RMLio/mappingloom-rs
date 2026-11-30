@@ -97,12 +97,21 @@ impl Mapping {
         node: NamedOrBlankNodeRef<'_>,
         known: &[NamedNodeRef<'_>],
     ) -> Result<(), String> {
+        self.only_known_properties_in(node, vocab::RML, known)
+    }
+
+    /// Fails on a property of `node` in `namespace` that the translator
+    /// doesn't read, as [`Self::only_known_properties`] does for RML.
+    pub fn only_known_properties_in(
+        &self,
+        node: NamedOrBlankNodeRef<'_>,
+        namespace: &str,
+        known: &[NamedNodeRef<'_>],
+    ) -> Result<(), String> {
         let mut unknown: Vec<String> = self
             .predicates(node)
             .into_iter()
-            .filter(|p| {
-                p.as_str().starts_with(vocab::RML) && !known.contains(p)
-            })
+            .filter(|p| p.as_str().starts_with(namespace) && !known.contains(p))
             .map(|p| p.to_string())
             .collect();
         unknown.sort();
@@ -152,5 +161,13 @@ pub fn string(term: Option<TermRef<'_>>) -> Option<String> {
     match term {
         Some(TermRef::Literal(literal)) => Some(literal.value().into()),
         _ => None,
+    }
+}
+
+/// The value of a literal or the string of an IRI.
+pub fn text(term: Option<TermRef<'_>>) -> Option<String> {
+    match term {
+        Some(TermRef::NamedNode(iri)) => Some(iri.as_str().into()),
+        other => string(other),
     }
 }
