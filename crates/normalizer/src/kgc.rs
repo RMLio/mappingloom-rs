@@ -85,7 +85,8 @@ WHERE { { ?xc rml:child ?c } UNION { ?xp rml:parent ?p } }"
     },
     Rule {
         id: "function-shortcuts",
-        description: "Expand rml:function, rml:parameter, rml:inputValue and                       rml:return into maps",
+        description: "Expand rml:function, rml:parameter, rml:inputValue and \
+                      rml:return into maps",
         action: update!(
             "
 DELETE {

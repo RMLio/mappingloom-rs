@@ -299,7 +299,7 @@ a template keeps its pieces and the encoding of its term type (IRI-safe for IRI,
 a term map with term type BlankNode and no expression is a fresh blank node keyed by the term map's origin,
 and the term type wraps the rest:
 `Iri` or `Uri` with the triples map's base IRI, `BlankNode`, or `Literal` with its datatype or language map.
-A function-valued term map is a `Function` call of its constant function, return and parameters (RML-FNML),
+A function-valued term map is a `Function` call of its constant function, return and parameters (RML-FNML), each map given once,
 each parameter with the expression of its input value map, which has no term type unless it states one;
 the function descriptions belong to the engine, which checks the function, its parameters and its return.
 A term map with an `rml:condition` is an `If`: its values once per true value of the condition,

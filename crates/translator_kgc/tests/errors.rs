@@ -86,6 +86,32 @@ fn a_function_execution_has_a_function_map() {
     );
 }
 
+/// Which of two would count is undefined, and the normal form has no order.
+#[test]
+fn a_function_map_is_given_once() {
+    assert_eq!(
+        error_codes(
+            SUBJECT,
+            "[ rml:predicate <http://example.com/p> ;
+               rml:objectMap [ rml:functionExecution [
+                 rml:function <http://example.com/f>, <http://example.com/g> ] ] ]"
+        ),
+        [(ErrorKind::Mapping, "function")]
+    );
+}
+
+#[test]
+fn only_a_function_valued_term_map_has_a_return_map() {
+    assert_eq!(
+        error_codes(
+            SUBJECT,
+            "[ rml:predicate <http://example.com/p> ;
+               rml:objectMap [ rml:constant 1 ; rml:return <http://example.com/out> ] ]"
+        ),
+        [(ErrorKind::Mapping, "function")]
+    );
+}
+
 #[test]
 fn a_non_constant_function_map_is_unsupported() {
     assert_eq!(

@@ -196,6 +196,16 @@ fn value(
                 .into(),
         ));
     }
+    let function_valued = matches!(
+        value,
+        Some((property, _)) if property == vocab::FUNCTION_EXECUTION
+    );
+    if !function_valued && mapping.object(map, vocab::RETURN_MAP).is_some() {
+        return Err(mapping_error(
+            "function",
+            "only a function-valued term map has a return map".into(),
+        ));
+    }
     let term_type = term_type(mapping, map, role, value)
         .map_err(|(code, message)| mapping_error(code, message))?;
 
@@ -456,14 +466,15 @@ fn function(
         }
     };
     let function = constant(
-        mapping.node(execution, vocab::FUNCTION_MAP),
+        at_most_one(mapping, execution, vocab::FUNCTION_MAP, "function map")?,
         execution,
         "function map",
     )?;
-    let output = match mapping.node(map, vocab::RETURN_MAP) {
-        Some(output) => Some(constant(Some(output), map, "return map")?),
-        None => None,
-    };
+    let output =
+        match at_most_one(mapping, map, vocab::RETURN_MAP, "return map")? {
+            Some(output) => Some(constant(Some(output), map, "return map")?),
+            None => None,
+        };
     let mut parameters = Vec::new();
     for input in mapping.objects(execution, vocab::INPUT) {
         let input = as_node(input).ok_or_else(|| {
@@ -482,18 +493,23 @@ fn function(
                 error(ErrorKind::Unsupported, mapping.origin(input), message)
             })?;
         let parameter = constant(
-            mapping.node(input, vocab::PARAMETER_MAP),
+            at_most_one(mapping, input, vocab::PARAMETER_MAP, "parameter map")?,
             input,
             "parameter map",
         )?;
-        let value_map =
-            mapping.node(input, vocab::INPUT_VALUE_MAP).ok_or_else(|| {
-                error(
-                    ErrorKind::Mapping,
-                    mapping.origin(input),
-                    "an input has an input value map".into(),
-                )
-            })?;
+        let value_map = at_most_one(
+            mapping,
+            input,
+            vocab::INPUT_VALUE_MAP,
+            "input value map",
+        )?
+        .ok_or_else(|| {
+            error(
+                ErrorKind::Mapping,
+                mapping.origin(input),
+                "an input has an input value map".into(),
+            )
+        })?;
         let value = expression(mapping, value_map, Role::Input, context)?;
         parameters.push(Parameter { parameter, value });
     }
@@ -504,6 +520,28 @@ fn function(
         output,
         parameters,
     })
+}
+
+/// The one map of `holder` for `property`, if any, in a function
+/// execution: which of two would count isn't defined, and the normal form
+/// has no order, so two are a mapping error.
+fn at_most_one<'a>(
+    mapping: &'a Mapping,
+    holder: NamedOrBlankNodeRef<'a>,
+    property: NamedNodeRef<'a>,
+    what: &str,
+) -> Result<Option<NamedOrBlankNodeRef<'a>>, Error> {
+    let error = |message: String| {
+        Error::new(ErrorKind::Mapping, "function", message)
+            .at(mapping.origin(holder))
+    };
+    match mapping.objects(holder, property).as_slice() {
+        [] => Ok(None),
+        [one] => as_node(*one)
+            .map(Some)
+            .ok_or_else(|| error(format!("a {what} is a node"))),
+        _ => Err(error(format!("a {what} is given once"))),
+    }
 }
 
 /// The base IRI of a triples map: its `rml:baseIRI`, which the normalizer
