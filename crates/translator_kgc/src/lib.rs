@@ -18,8 +18,11 @@ mod triples_map;
 mod vocab;
 
 use std::fmt::Display;
+use std::path::{Component, Path, PathBuf};
 
-use algemaploom_plan::{Operator, Plan, TargetOp};
+use algemaploom_plan::{
+    Operator, Plan, Root, TargetAccess, TargetDescription, TargetOp,
+};
 use mapping::Mapping;
 use normalizer::NormalizerError;
 
@@ -108,6 +111,7 @@ pub fn translate(
             triples_map::check_subject_map(&mapping, triples_map).err(),
         );
     }
+    errors.extend(same_file_targets(&branches));
     // The normal form has no order, so errors and branches are sorted by
     // content to give the same result on every run.
     if !errors.is_empty() {
@@ -148,4 +152,36 @@ pub fn translate(
         }
     }
     Ok(plan)
+}
+
+/// An error for each file that two logical targets with different
+/// descriptions write, since each would overwrite the other's output.
+fn same_file_targets(branches: &[triples_map::Branch]) -> Vec<Error> {
+    let mut files: Vec<(Root, PathBuf, &TargetOp)> = Vec::new();
+    let mut errors = Vec::new();
+    for target in branches.iter().flat_map(|branch| &branch.targets) {
+        let Some(TargetDescription {
+            access: TargetAccess::File { path, root },
+            ..
+        }) = &target.description
+        else {
+            continue;
+        };
+        let file: PathBuf = Path::new(path)
+            .components()
+            .filter(|component| *component != Component::CurDir)
+            .collect();
+        match files.iter().find(|(r, f, _)| r == root && *f == file) {
+            Some((_, _, other)) if *other != target => errors.push(Error::new(
+                ErrorKind::Mapping,
+                "target",
+                format!(
+                    "two logical targets with different descriptions write                      {path}"
+                ),
+            )),
+            Some(_) => {}
+            None => files.push((*root, file, target)),
+        }
+    }
+    errors
 }

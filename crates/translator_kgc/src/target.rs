@@ -51,9 +51,14 @@ fn describe(
             {
                 format
             }
-            Some(other) => {
+            Some(TermRef::NamedNode(other)) => {
                 return Err(Failure::Unsupported(format!(
                     "the serialization {other}"
+                )))
+            }
+            Some(other) => {
+                return Err(Failure::Invalid(format!(
+                    "the serialization {other} is not an IRI"
                 )))
             }
         };

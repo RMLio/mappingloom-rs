@@ -237,6 +237,8 @@ pub fn translate(
     }
     // The normal form has no order.
     targets.sort_by_cached_key(|target| format!("{target:?}"));
+    // Two logical targets with equal descriptions are one Target.
+    targets.dedup();
     let (source, source_origin) =
         match crate::source::source(mapping, triples_map, &context.queries) {
             Ok(source) if errors.is_empty() => source,

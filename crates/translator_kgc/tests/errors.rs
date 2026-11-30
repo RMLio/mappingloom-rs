@@ -8,6 +8,7 @@ use translator_kgc::{translate, ErrorKind};
 fn error_codes(subject: &str, pom: &str) -> Vec<(ErrorKind, &'static str)> {
     let mapping = format!(
         "@prefix rml: <http://w3id.org/rml/> .
+        @prefix formats: <http://www.w3.org/ns/formats/> .
         <http://example.com/tm> rml:subjectMap {subject} ;
           rml:predicateObjectMap {pom} ."
     );
@@ -111,6 +112,31 @@ fn every_term_map_error_is_reported() {
             (ErrorKind::Unsupported, "target"),
             (ErrorKind::Mapping, "invalid-template")
         ]
+    );
+}
+
+/// Each would overwrite the other's output.
+#[test]
+fn two_logical_targets_on_one_file_are_a_mapping_error() {
+    let target = |serialization| {
+        format!(
+            "[ rml:target [ a rml:FilePath ; rml:path \"./out.nq\" ] ;
+               rml:serialization formats:{serialization} ]"
+        )
+    };
+    assert_eq!(
+        error_codes(
+            &format!(
+                "[ rml:constant <http://example.com/s> ; rml:logicalTarget {} ]",
+                target("N-Quads")
+            ),
+            &format!(
+                "[ rml:predicate <http://example.com/p> ;
+                   rml:objectMap [ rml:constant 1 ; rml:logicalTarget {} ] ]",
+                target("Turtle")
+            )
+        ),
+        [(ErrorKind::Mapping, "target")]
     );
 }
 

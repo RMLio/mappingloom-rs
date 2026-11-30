@@ -181,7 +181,7 @@ underlying messages, outermost first). The kinds and their codes:
 | syntax | `invalid-turtle` | the mapping is not valid Turtle; one record per error, with its location (`api` checks the syntax first; `translator_kgc` called directly reports it without location) |
 | syntax | `invalid-shexml` | the mapping is not valid ShExML |
 | mapping | `invalid-mapping` | a legacy translator rejected the mapping; its messages are the causes |
-| mapping | `subject-maps`, `predicate-object-map`, `expressions`, `invalid-template`, `invalid-constant`, `constant-blank-node`, `invalid-term-type`, `no-expression`, `invalid-reference`, `datatype-and-language`, `datatype-or-language-without-literal`, `reference-without-logical-source`, `logical-target`, `function`, `condition` | the canonical translator rejected the mapping; the record's `origin` is the term map or triples map |
+| mapping | `subject-maps`, `predicate-object-map`, `expressions`, `invalid-template`, `invalid-constant`, `constant-blank-node`, `invalid-term-type`, `no-expression`, `invalid-reference`, `datatype-and-language`, `datatype-or-language-without-literal`, `reference-without-logical-source`, `logical-target`, `source`, `target`, `function`, `condition` | the canonical translator rejected the mapping; the record's `origin` is the term map or triples map |
 | unsupported | `feature`, `source`, `target`, `function` | the canonical translator doesn't translate a gather map, star map, logical view, MQTT source, target other than a file path, or non-constant function, parameter or return map yet |
 | unsupported | `unsupported-language` | the language has no translator yet (`r2rml`) |
 | internal | `panic` | the translator panicked |
@@ -265,7 +265,7 @@ their datatype and language maps included,
 or else to the default Target, which has no description.
 A join's triple goes to the targets of the child's term maps only,
 since the parent's subject map routes the parent's own triples (RML-IO, overriding targets).
-Equal logical targets, by value, share one Target.
+Equal logical targets, by value, share one Target, and two different ones on the same file are a *mapping* error, since each would overwrite the other.
 A Target's description is its file path and root, its encoding and compression,
 which RML-IO puts on the `rml:Target`,
 and its serialization, a W3C format IRI, N-Quads by default.
