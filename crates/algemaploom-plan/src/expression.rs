@@ -56,6 +56,31 @@ pub enum Expression {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         language: Option<Box<Expression>>,
     },
+    /// One call of `function` per combination of its parameters' values,
+    /// one value per parameter;
+    /// unlike other expressions, a parameter without value is an absent argument.
+    /// A call gives no value, one, or a list,
+    /// each with the natural datatype of what the function returns.
+    Function {
+        /// The IRI of the function.
+        function: String,
+        /// The IRI of the output it gives; absent for its first one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        output: Option<String>,
+        parameters: Vec<Parameter>,
+    },
+    /// The values of `value`, once per value of `condition` that is the boolean true.
+    If {
+        condition: Box<Expression>,
+        value: Box<Expression>,
+    },
+}
+
+/// A parameter of a function, by its IRI, and the expression of its values.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct Parameter {
+    pub parameter: String,
+    pub value: Expression,
 }
 
 /// A piece of a template: literal text, or an attribute.

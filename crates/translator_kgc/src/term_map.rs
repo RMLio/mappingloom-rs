@@ -3,11 +3,12 @@
 //! natural literals,
 //! datatype and language maps,
 //! every term type of RML-KGC,
-//! and fresh blank nodes.
+//! fresh blank nodes,
+//! function executions and conditions (RML-FNML).
 
 use std::collections::BTreeMap;
 
-use algemaploom_plan::{Encoding, Expression, Piece, Term};
+use algemaploom_plan::{Encoding, Expression, Parameter, Piece, Term};
 use oxigraph::model::vocab::xsd;
 use oxigraph::model::{
     NamedNodeRef, NamedOrBlankNode, NamedOrBlankNodeRef, TermRef,
@@ -28,6 +29,8 @@ pub enum Role {
     /// A child or parent map of a join condition, whose values a Join
     /// compares by lexical form.
     Key,
+    /// An input value map or a condition, whose values a function takes.
+    Input,
 }
 
 /// What the term maps of one triples map share: the base IRI, the
@@ -77,6 +80,9 @@ const KNOWN: &[NamedNodeRef<'static>] = &[
     vocab::DATATYPE_MAP,
     vocab::LANGUAGE_MAP,
     vocab::LOGICAL_TARGET,
+    vocab::FUNCTION_EXECUTION,
+    vocab::RETURN_MAP,
+    vocab::CONDITION,
 ];
 
 /// The term types that give an IRI.
@@ -133,19 +139,61 @@ pub fn expression(
             context.targets.push(target.into_owned());
         }
     }
-    let mut values = [vocab::CONSTANT, vocab::REFERENCE, vocab::TEMPLATE]
-        .into_iter()
-        .flat_map(|property| {
-            mapping
-                .objects(map, property)
-                .into_iter()
-                .map(move |value| (property, value))
-        });
+    let value = value(mapping, map, role, context)?;
+    // A condition keeps the values once per true condition value (fnml IF).
+    match mapping.objects(map, vocab::CONDITION).as_slice() {
+        [] => Ok(value),
+        [condition] => {
+            let condition = as_node(*condition).ok_or_else(|| {
+                mapping_error("condition", "a condition is a node".into())
+            })?;
+            Ok(Expression::If {
+                condition: Box::new(expression(
+                    mapping,
+                    condition,
+                    Role::Input,
+                    context,
+                )?),
+                value: Box::new(value),
+            })
+        }
+        _ => Err(mapping_error(
+            "condition",
+            "a term map has at most one condition".into(),
+        )),
+    }
+}
+
+/// The expression of a term map without its condition.
+fn value(
+    mapping: &Mapping,
+    map: NamedOrBlankNodeRef<'_>,
+    role: Role,
+    context: &mut Context,
+) -> Result<Expression, Error> {
+    let mapping_error = |code, message: String| {
+        Error::new(ErrorKind::Mapping, code, message).at(mapping.origin(map))
+    };
+    let mut values = [
+        vocab::CONSTANT,
+        vocab::REFERENCE,
+        vocab::TEMPLATE,
+        vocab::FUNCTION_EXECUTION,
+    ]
+    .into_iter()
+    .flat_map(|property| {
+        mapping
+            .objects(map, property)
+            .into_iter()
+            .map(move |value| (property, value))
+    });
     let value = values.next();
     if values.next().is_some() {
         return Err(mapping_error(
             "expressions",
-            "a term map has one constant, reference or template".into(),
+            "a term map has one constant, reference, template or function \
+             execution"
+                .into(),
         ));
     }
     let term_type = term_type(mapping, map, role, value)
@@ -174,26 +222,33 @@ pub fn expression(
         None => {
             return Err(mapping_error(
                 "no-expression",
-                "a term map needs a constant, a reference or a template".into(),
+                "a term map needs a constant, a reference, a template or a \
+                 function execution"
+                    .into(),
             ))
         }
     };
 
-    // A reference or a template, which the term type turns into terms.
+    // A reference, a template or a function execution, which the term type
+    // turns into terms.
     let is_reference = property == vocab::REFERENCE;
     let code = if is_reference {
         "invalid-reference"
     } else {
         "invalid-template"
     };
-    let text = string(Some(value))
-        .ok_or_else(|| mapping_error(code, format!("{value} is no string")))?;
-    let inner = Box::new(if is_reference {
+    let text = |value: TermRef<'_>, code| {
+        string(Some(value))
+            .ok_or_else(|| mapping_error(code, format!("{value} is no string")))
+    };
+    let inner = Box::new(if property == vocab::FUNCTION_EXECUTION {
+        function(mapping, map, value, context)?
+    } else if is_reference {
         Expression::Reference {
-            attribute: context.attribute(&text),
+            attribute: context.attribute(&text(value, code)?),
         }
     } else {
-        let pieces = parse_template(&text)
+        let pieces = parse_template(&text(value, code)?)
             .map_err(|message| mapping_error(code, message))?
             .into_iter()
             .map(|piece| match piece {
@@ -211,7 +266,8 @@ pub fn expression(
         Expression::Template { pieces, encoding }
     });
     Ok(match term_type {
-        // A language map gives tags, and a join key the values it compares.
+        // A language map gives tags, a join key the values it compares, and
+        // an input the values a function takes.
         None => *inner,
         Some(t) if t == vocab::BLANK_NODE => Expression::BlankNode { inner },
         Some(t) if t == vocab::LITERAL => {
@@ -260,6 +316,7 @@ fn term_type<'a>(
         Role::Subject | Role::Graph => &NODE_TYPES,
         Role::Predicate | Role::Datatype => &IRI_TYPES,
         Role::Object => &TERM_TYPES,
+        Role::Input => &TERM_TYPES,
         Role::Language | Role::Key => &[],
     };
     if let Some(t) = term_type.filter(|t| !allowed.contains(t)) {
@@ -283,7 +340,9 @@ fn term_type<'a>(
         (Some(TermRef::Literal(_)), Some(t)) if t != vocab::LITERAL => {
             return Err(invalid(format!("a literal constant can't be a {t}")))
         }
-        (None, None) if !matches!(role, Role::Language | Role::Key) => {
+        (None, None)
+            if !matches!(role, Role::Language | Role::Key | Role::Input) =>
+        {
             return Err(invalid(format!("a {role:?} map needs a term type")))
         }
         _ => {}
@@ -326,7 +385,7 @@ fn constant_term(constant: TermRef<'_>, role: Role) -> Result<Term, String> {
                 language: None,
             })
         }
-        (TermRef::Literal(literal), Role::Object | Role::Key) => {
+        (TermRef::Literal(literal), Role::Object | Role::Key | Role::Input) => {
             Ok(Term::Literal {
                 literal: literal.value().into(),
                 datatype: (literal.language().is_none()
@@ -340,6 +399,111 @@ fn constant_term(constant: TermRef<'_>, role: Role) -> Result<Term, String> {
         )),
         (other, _) => Err(format!("{other} can't be a constant")),
     }
+}
+
+/// The call of the function execution `execution` of the term map `map`
+/// (RML-FNML): its function, its return and each parameter are constants,
+/// and each input's value map is an expression of its own.
+fn function(
+    mapping: &Mapping,
+    map: NamedOrBlankNodeRef<'_>,
+    execution: TermRef<'_>,
+    context: &mut Context,
+) -> Result<Expression, Error> {
+    let error = |kind, origin: String, message: String| {
+        Error::new(kind, "function", message).at(origin)
+    };
+    let execution = as_node(execution).ok_or_else(|| {
+        error(
+            ErrorKind::Mapping,
+            mapping.origin(map),
+            "a function execution is a node".into(),
+        )
+    })?;
+    mapping
+        .only_known_properties(execution, &[vocab::FUNCTION_MAP, vocab::INPUT])
+        .map_err(|message| {
+            error(ErrorKind::Unsupported, mapping.origin(execution), message)
+        })?;
+    // The function, return and parameter maps are constant IRIs; the spec
+    // leaves other ones open.
+    let constant = |node: Option<NamedOrBlankNodeRef<'_>>,
+                    holder: NamedOrBlankNodeRef<'_>,
+                    what: &str| {
+        let node = node.ok_or_else(|| {
+            error(
+                ErrorKind::Mapping,
+                mapping.origin(holder),
+                format!("{what} is missing"),
+            )
+        })?;
+        mapping
+            .only_known_properties(node, &[vocab::CONSTANT])
+            .map_err(|_| {
+                error(
+                    ErrorKind::Unsupported,
+                    mapping.origin(node),
+                    format!("a {what} that is not a constant"),
+                )
+            })?;
+        match mapping.object(node, vocab::CONSTANT) {
+            Some(TermRef::NamedNode(iri)) => Ok(iri.as_str().to_string()),
+            _ => Err(error(
+                ErrorKind::Mapping,
+                mapping.origin(node),
+                format!("the {what} is an IRI"),
+            )),
+        }
+    };
+    let function = constant(
+        mapping.node(execution, vocab::FUNCTION_MAP),
+        execution,
+        "function map",
+    )?;
+    let output = match mapping.node(map, vocab::RETURN_MAP) {
+        Some(output) => Some(constant(Some(output), map, "return map")?),
+        None => None,
+    };
+    let mut parameters = Vec::new();
+    for input in mapping.objects(execution, vocab::INPUT) {
+        let input = as_node(input).ok_or_else(|| {
+            error(
+                ErrorKind::Mapping,
+                mapping.origin(execution),
+                "an input is a node".into(),
+            )
+        })?;
+        mapping
+            .only_known_properties(
+                input,
+                &[vocab::PARAMETER_MAP, vocab::INPUT_VALUE_MAP],
+            )
+            .map_err(|message| {
+                error(ErrorKind::Unsupported, mapping.origin(input), message)
+            })?;
+        let parameter = constant(
+            mapping.node(input, vocab::PARAMETER_MAP),
+            input,
+            "parameter map",
+        )?;
+        let value_map =
+            mapping.node(input, vocab::INPUT_VALUE_MAP).ok_or_else(|| {
+                error(
+                    ErrorKind::Mapping,
+                    mapping.origin(input),
+                    "an input has an input value map".into(),
+                )
+            })?;
+        let value = expression(mapping, value_map, Role::Input, context)?;
+        parameters.push(Parameter { parameter, value });
+    }
+    // The normal form has no order.
+    parameters.sort_by_cached_key(|parameter| format!("{parameter:?}"));
+    Ok(Expression::Function {
+        function,
+        output,
+        parameters,
+    })
 }
 
 /// The base IRI of a triples map: its `rml:baseIRI`, which the normalizer

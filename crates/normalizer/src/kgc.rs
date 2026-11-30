@@ -84,6 +84,27 @@ WHERE { { ?xc rml:child ?c } UNION { ?xp rml:parent ?p } }"
         ),
     },
     Rule {
+        id: "function-shortcuts",
+        description: "Expand rml:function, rml:parameter, rml:inputValue and                       rml:return into maps",
+        action: update!(
+            "
+DELETE {
+    ?xf rml:function ?f . ?xp rml:parameter ?p .
+    ?xi rml:inputValue ?i . ?xr rml:return ?r .
+}
+INSERT {
+    ?xf rml:functionMap _:f . _:f rml:constant ?f ; nf:origin ?xf .
+    ?xp rml:parameterMap _:p . _:p rml:constant ?p ; nf:origin ?xp .
+    ?xi rml:inputValueMap _:i . _:i rml:constant ?i ; nf:origin ?xi .
+    ?xr rml:returnMap _:r . _:r rml:constant ?r ; nf:origin ?xr .
+}
+WHERE {
+    { ?xf rml:function ?f } UNION { ?xp rml:parameter ?p }
+    UNION { ?xi rml:inputValue ?i } UNION { ?xr rml:return ?r }
+}"
+        ),
+    },
+    Rule {
         id: "term-types",
         description: "Make every term type explicit, except of constants",
         action: update!(

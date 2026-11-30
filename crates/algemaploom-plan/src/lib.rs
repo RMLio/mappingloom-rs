@@ -9,7 +9,7 @@ mod expression;
 mod operator;
 mod plan;
 
-pub use expression::{Encoding, Expression, Piece, Term};
+pub use expression::{Encoding, Expression, Parameter, Piece, Term};
 pub use operator::{
     Access, Compression, Dialect, ExtendOp, ExtendPair, Field, JoinKind,
     JoinOp, JoinPair, Namespace, Operator, Position, ProjectOp, QuadPattern,

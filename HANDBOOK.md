@@ -181,8 +181,8 @@ underlying messages, outermost first). The kinds and their codes:
 | syntax | `invalid-turtle` | the mapping is not valid Turtle; one record per error, with its location (`api` checks the syntax first; `translator_kgc` called directly reports it without location) |
 | syntax | `invalid-shexml` | the mapping is not valid ShExML |
 | mapping | `invalid-mapping` | a legacy translator rejected the mapping; its messages are the causes |
-| mapping | `subject-maps`, `predicate-object-map`, `expressions`, `invalid-template`, `invalid-constant`, `constant-blank-node`, `invalid-term-type`, `no-expression`, `invalid-reference`, `datatype-and-language`, `datatype-or-language-without-literal`, `reference-without-logical-source`, `logical-target` | the canonical translator rejected the mapping; the record's `origin` is the term map or triples map |
-| unsupported | `feature`, `source`, `target` | the canonical translator doesn't translate a function execution, gather map, star map, logical view, MQTT source or target other than a file path yet |
+| mapping | `subject-maps`, `predicate-object-map`, `expressions`, `invalid-template`, `invalid-constant`, `constant-blank-node`, `invalid-term-type`, `no-expression`, `invalid-reference`, `datatype-and-language`, `datatype-or-language-without-literal`, `reference-without-logical-source`, `logical-target`, `function`, `condition` | the canonical translator rejected the mapping; the record's `origin` is the term map or triples map |
+| unsupported | `feature`, `source`, `target`, `function` | the canonical translator doesn't translate a gather map, star map, logical view, MQTT source, target other than a file path, or non-constant function, parameter or return map yet |
 | unsupported | `unsupported-language` | the language has no translator yet (`r2rml`) |
 | internal | `panic` | the translator panicked |
 | internal | `normalizer` | the normalizer failed on a valid Turtle document |
@@ -212,7 +212,7 @@ rules, in order:
 
 | Rule | What it does |
 |---|---|
-| `2-constant-shortcuts`, `datatype-and-language-shortcuts`, `join-condition-shortcuts` | expand the shortcuts: `rml:subject`, `rml:predicate`, `rml:object`, `rml:graph`, `rml:datatype`, `rml:language`, `rml:child`, `rml:parent` |
+| `2-constant-shortcuts`, `datatype-and-language-shortcuts`, `join-condition-shortcuts`, `function-shortcuts` | expand the shortcuts: `rml:subject`, `rml:predicate`, `rml:object`, `rml:graph`, `rml:datatype`, `rml:language`, `rml:child`, `rml:parent`, `rml:function`, `rml:parameter`, `rml:inputValue`, `rml:return` |
 | `term-types` | make every term type explicit: IRI, or Literal for an object map that is reference-valued, function-valued or has a datatype or language map; a constant keeps none |
 | `1-classes` | each class of a subject map becomes a predicate-object map |
 | `same-source-joins` | a referencing object map without join condition over an effectively equal logical source takes the parent subject map's expression and term type |
@@ -299,6 +299,11 @@ a template keeps its pieces and the encoding of its term type (IRI-safe for IRI,
 a term map with term type BlankNode and no expression is a fresh blank node keyed by the term map's origin,
 and the term type wraps the rest:
 `Iri` or `Uri` with the triples map's base IRI, `BlankNode`, or `Literal` with its datatype or language map.
+A function-valued term map is a `Function` call of its constant function, return and parameters (RML-FNML),
+each parameter with the expression of its input value map, which has no term type unless it states one;
+the function descriptions belong to the engine, which checks the function, its parameters and its return.
+A term map with an `rml:condition` is an `If`: its values once per true value of the condition,
+the IF of RML-FNML's condition shortcut, around the term map's own expression, so its term type stays.
 An object map that `same-source-joins` inlined takes the base IRI and the fresh blank node key of its parent.
 A term map with an RML property that the translator doesn't read is an *unsupported* error,
 so that no feature is dropped silently
@@ -364,7 +369,7 @@ a `Plan` is a petgraph graph of `Operator`s that the builder adds without fusing
 and `Plan::document` gives the `PlanDocument` that travels to an engine,
 with its `version` and edges that name their nodes by id.
 The plans name no mapping language:
-an Extend binds attributes to `Expression`s (references, templates, constants and term constructors),
+an Extend binds attributes to `Expression`s (references, templates, constants, term constructors, function calls and conditions),
 a quad pattern without graph goes to the default graph,
 and an origin is the list of IRIs of the mapping nodes an element comes from (skolem IRIs for blank nodes),
 for provenance only.

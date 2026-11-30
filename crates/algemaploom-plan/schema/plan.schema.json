@@ -432,6 +432,59 @@
             "inner"
           ],
           "type": "object"
+        },
+        {
+          "description": "One call of `function` per combination of its parameters' values,\none value per parameter;\nunlike other expressions, a parameter without value is an absent argument.\nA call gives no value, one, or a list,\neach with the natural datatype of what the function returns.",
+          "properties": {
+            "function": {
+              "description": "The IRI of the function.",
+              "type": "string"
+            },
+            "output": {
+              "description": "The IRI of the output it gives; absent for its first one.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "parameters": {
+              "items": {
+                "$ref": "#/$defs/Parameter"
+              },
+              "type": "array"
+            },
+            "type": {
+              "const": "Function",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "function",
+            "parameters"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The values of `value`, once per value of `condition` that is the boolean true.",
+          "properties": {
+            "condition": {
+              "$ref": "#/$defs/Expression"
+            },
+            "type": {
+              "const": "If",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "type",
+            "condition",
+            "value"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -714,6 +767,22 @@
           "type": "object"
         }
       ]
+    },
+    "Parameter": {
+      "description": "A parameter of a function, by its IRI, and the expression of its values.",
+      "properties": {
+        "parameter": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Expression"
+        }
+      },
+      "required": [
+        "parameter",
+        "value"
+      ],
+      "type": "object"
     },
     "Piece": {
       "description": "A piece of a template: literal text, or an attribute.",

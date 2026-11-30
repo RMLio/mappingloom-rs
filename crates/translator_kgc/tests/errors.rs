@@ -74,18 +74,27 @@ fn a_term_map_has_one_expression() {
 }
 
 #[test]
-fn a_function_in_a_language_map_is_unsupported() {
+fn a_function_execution_has_a_function_map() {
     assert_eq!(
         error_codes(
             SUBJECT,
             "[ rml:predicate <http://example.com/p> ;
-               rml:objectMap [ rml:reference \"a\" ;
-                 rml:languageMap [ rml:functionExecution [] ] ] ]"
+               rml:objectMap [ rml:functionExecution [] ] ]"
         ),
-        [
-            (ErrorKind::Mapping, "reference-without-logical-source"),
-            (ErrorKind::Unsupported, "feature")
-        ]
+        [(ErrorKind::Mapping, "function")]
+    );
+}
+
+#[test]
+fn a_non_constant_function_map_is_unsupported() {
+    assert_eq!(
+        error_codes(
+            SUBJECT,
+            "[ rml:predicate <http://example.com/p> ;
+               rml:objectMap [ rml:functionExecution [
+                 rml:functionMap [ rml:template \"http://example.com/{f}\" ] ] ] ]"
+        ),
+        [(ErrorKind::Unsupported, "function")]
     );
 }
 
@@ -117,14 +126,14 @@ fn a_logical_target_is_a_node_on_a_term_map() {
 }
 
 #[test]
-fn a_condition_is_unsupported() {
+fn a_term_map_has_at_most_one_condition() {
     assert_eq!(
         error_codes(
             "[ rml:constant <http://example.com/s> ;
-               rml:condition [ rml:functionExecution [] ] ]",
+               rml:condition [ rml:constant true ], [ rml:constant false ] ]",
             "[ rml:predicate <http://example.com/p> ; rml:object 1 ]"
         ),
-        [(ErrorKind::Unsupported, "feature")]
+        [(ErrorKind::Mapping, "condition")]
     );
 }
 

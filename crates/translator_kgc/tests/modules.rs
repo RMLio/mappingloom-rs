@@ -23,6 +23,11 @@ fn io_cases() {
     module_cases("rml-io-tests", "io");
 }
 
+#[test]
+fn fnml_cases() {
+    module_cases("rml-fnml-tests", "fnml");
+}
+
 fn module_cases(cases: &str, module: &str) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let cases = root

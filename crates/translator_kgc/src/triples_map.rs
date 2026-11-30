@@ -235,6 +235,8 @@ pub fn translate(
             Err(error) => errors.push(error),
         }
     }
+    // The normal form has no order.
+    targets.sort_by_cached_key(|target| format!("{target:?}"));
     let (source, source_origin) =
         match crate::source::source(mapping, triples_map, &context.queries) {
             Ok(source) if errors.is_empty() => source,

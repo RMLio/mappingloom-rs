@@ -1,0 +1,9 @@
+@prefix rml: <http://w3id.org/rml/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix nf: <https://w3id.org/imec/knows/ns/rml/normal-form#> .
+@prefix ex: <http://example.com/> .
+
+ex:OM rml:functionExecution ex:FE ; rml:returnMap [ rml:constant ex:out ; nf:origin ex:OM ] .
+ex:FE rml:functionMap [ rml:constant ex:f ; nf:origin ex:FE ] ; rml:input ex:I .
+ex:I rml:parameterMap [ rml:constant ex:p ; nf:origin ex:I ] ;
+  rml:inputValueMap [ rml:constant "v" ; nf:origin ex:I ] .

@@ -34,11 +34,11 @@
     },
     {
       "from": "Serializer_10",
-      "to": "Target_5"
+      "to": "Target_11"
     },
     {
       "from": "Serializer_10",
-      "to": "Target_11"
+      "to": "Target_6"
     }
   ],
   "nodes": [
@@ -189,7 +189,7 @@
       "operator": {
         "config": {
           "access": {
-            "path": "./dump3.nq",
+            "path": "./dump2.nq",
             "root": "CurrentWorkingDirectory",
             "type": "File"
           },
@@ -204,7 +204,7 @@
       "operator": {
         "config": {
           "access": {
-            "path": "./dump2.nq",
+            "path": "./dump3.nq",
             "root": "CurrentWorkingDirectory",
             "type": "File"
           },

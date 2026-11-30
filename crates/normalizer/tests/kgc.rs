@@ -40,6 +40,11 @@ fn join_condition_shortcuts() {
 }
 
 #[test]
+fn function_shortcuts() {
+    assert_rule("function-shortcuts");
+}
+
+#[test]
 fn term_types() {
     assert_rule("term-types");
 }
