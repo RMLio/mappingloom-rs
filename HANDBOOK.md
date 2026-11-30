@@ -253,7 +253,7 @@ pipeline reads:
 
 **Translator.** `translator_kgc::translate` normalizes the mapping
 and translates each normalized triples map into one branch:
-a Source,
+a Read of its data source and an Iterate of its records,
 an Extend that binds `subject`, `predicate`, `object` and, unless the graph is the default one, `graph`,
 a Project
 and a Serializer with one quad pattern (Algorithm 1).
@@ -269,10 +269,10 @@ Equal logical targets, by value, share one Target, and two different ones on the
 A Target's description is its file path and root, its encoding and compression,
 which RML-IO puts on the `rml:Target`,
 and its serialization, a W3C format IRI, N-Quads by default.
-The Source has one field per distinct query of the branch's term maps (Algorithm 2), named `q:<query>`;
+The Read binds each document to `document`, and the Iterate binds `#` and one field per distinct query of the branch's term maps (Algorithm 2), named `q:<query>`;
 a CSV or SQL column, a SPARQL variable
 and a JSONPath without wildcard, recursive descent, filter, union or slice are single-valued.
-The Source's access comes from the type of the logical source's source description:
+The Read's access comes from the type of the logical source's source description:
 `rml:FilePath` or `rml:RelativePathSource` a file,
 `csvw:Table` a file relative to the mapping directory or a URL, with its dialect
 and its `csvw:null` values (rml-io-registry keeps an empty cell as a value, RMLIOREGTC0012h),
@@ -337,7 +337,7 @@ A referencing object map that `same-source-joins` left
 (one with join conditions, or over another logical source)
 becomes a Join, as in Algorithm 1:
 the child's Extend binds the subject, predicate and graph and the child map of each join condition (`key:<i>`);
-the parent's Source, with its attributes prefixed `parent:` (its fields by name, `#` by a Rename),
+the parent's Read and Iterate, with their attributes prefixed `parent:` (its fields by name, `#` and `document` by a Rename),
 and an Extend of the parent maps (`parent:key:<i>`) are its Right input;
 the Inner Join compares the keys pairwise, by lexical form,
 and an Extend after it binds the object from the parent's subject map,

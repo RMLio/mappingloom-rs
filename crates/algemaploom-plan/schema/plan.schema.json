@@ -1,7 +1,7 @@
 {
   "$defs": {
     "Access": {
-      "description": "Where a Source reads its records.\nA Source with `Kafka` or `WebSocket` access is unbounded:\neach message is a document of its own.",
+      "description": "Where a Read reads its documents.\nA Read with `Kafka` or `WebSocket` access is unbounded:\neach message is a document of its own.",
       "oneOf": [
         {
           "description": "A file, at `path` relative to `root`.",
@@ -554,6 +554,51 @@
       ],
       "type": "string"
     },
+    "IterateOp": {
+      "description": "Evaluates a query on each value of its input attribute\n(a document, or a value with or without its node),\nand gives one tuple per result, in order:\nthe input tuple with `ordinal` bound to the result's position,\n`bound` to the result if given,\nand each field to the list of its query's values on the result.\nThe ordinal of an Iterate on a Read counts its results across documents.\nAn outer Iterate keeps a tuple without results once, with these attributes absent.",
+      "properties": {
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/Field"
+          },
+          "type": "array"
+        },
+        "input": {
+          "description": "The attribute whose values are iterated.",
+          "type": "string"
+        },
+        "iterator": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "namespaces": {
+          "description": "The prefixes that XPath queries use.",
+          "items": {
+            "$ref": "#/$defs/Namespace"
+          },
+          "type": "array"
+        },
+        "ordinal": {
+          "description": "The attribute of each result's position, `#` for an Iterate on a Read.",
+          "type": "string"
+        },
+        "query_language": {
+          "description": "The IRI of the query language of the iterator and the field references:\na reference formulation such as JSONPath, CSV or SQL2008Query,\nor a SPARQL result format, whose iterator is a SPARQL query;\nabsent for a `OneRecord` document.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "input",
+        "ordinal",
+        "fields"
+      ],
+      "type": "object"
+    },
     "JoinKind": {
       "description": "What a Join gives for its matches.",
       "oneOf": [
@@ -639,15 +684,31 @@
       "type": "object"
     },
     "Operator": {
-      "description": "An operator of the plan graph.\nA Source has no input and a Target no output;\na Join takes a Left and a Right input,\na Union and a Target any number of inputs,\nand every other operator exactly one.",
+      "description": "An operator of the plan graph.\nA Read has no input and a Target no output;\na Join takes a Left and a Right input,\na Union and a Target any number of inputs,\nand every other operator exactly one.",
       "oneOf": [
         {
           "properties": {
             "config": {
-              "$ref": "#/$defs/SourceOp"
+              "$ref": "#/$defs/ReadOp"
             },
             "type": {
-              "const": "Source",
+              "const": "Read",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "config"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "config": {
+              "$ref": "#/$defs/IterateOp"
+            },
+            "type": {
+              "const": "Iterate",
               "type": "string"
             }
           },
@@ -899,6 +960,53 @@
       ],
       "type": "object"
     },
+    "ReadOp": {
+      "description": "Gives the documents of a data source, one tuple each, bound to [`DOCUMENT`]:\none for a file, a URL, a database or an endpoint,\none per message for Kafka and WebSocket.\nThe documents carry the source's dialect and null values,\nwhich the Iterates on them apply.",
+      "properties": {
+        "access": {
+          "$ref": "#/$defs/Access"
+        },
+        "compression": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Compression"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dialect": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Dialect"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The CSV dialect of a CSVW table."
+        },
+        "encoding": {
+          "description": "The name of the character encoding of the data, such as `UTF-16`;\nabsent for the format's default.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "null_values": {
+          "description": "The values that stand for no value, besides the format's own null.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "access"
+      ],
+      "type": "object"
+    },
     "RenameOp": {
       "description": "Renames attributes; the others keep their names.",
       "properties": {
@@ -949,80 +1057,6 @@
       },
       "required": [
         "patterns"
-      ],
-      "type": "object"
-    },
-    "SourceOp": {
-      "description": "Yields one tuple per record:\n`#`, the record's zero-based position in the iteration,\nand each field bound to the list of its query's values.",
-      "properties": {
-        "access": {
-          "$ref": "#/$defs/Access"
-        },
-        "compression": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Compression"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "dialect": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Dialect"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The CSV dialect of a CSVW table."
-        },
-        "encoding": {
-          "description": "The name of the character encoding of the data, such as `UTF-16`;\nabsent for the format's default.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "fields": {
-          "items": {
-            "$ref": "#/$defs/Field"
-          },
-          "type": "array"
-        },
-        "iterator": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "namespaces": {
-          "description": "The prefixes that XPath queries use.",
-          "items": {
-            "$ref": "#/$defs/Namespace"
-          },
-          "type": "array"
-        },
-        "null_values": {
-          "description": "The values that stand for no value, besides the format's own null.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "query_language": {
-          "description": "The IRI of the query language of the iterator and the field references:\na reference formulation such as JSONPath, CSV or SQL2008Query,\nor a SPARQL result format, whose iterator is a SPARQL query;\nabsent for `OneRecord` access.",
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "access",
-        "fields"
       ],
       "type": "object"
     },

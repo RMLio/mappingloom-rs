@@ -1,35 +1,43 @@
 {
   "edges": [
     {
-      "from": "Source_1",
-      "to": "Extend_2"
+      "from": "Read_1",
+      "to": "Iterate_2"
     },
     {
-      "from": "Extend_2",
-      "to": "Project_3"
+      "from": "Iterate_2",
+      "to": "Extend_3"
     },
     {
-      "from": "Project_3",
-      "to": "Serializer_4"
+      "from": "Extend_3",
+      "to": "Project_4"
     },
     {
-      "from": "Serializer_4",
+      "from": "Project_4",
+      "to": "Serializer_5"
+    },
+    {
+      "from": "Serializer_5",
       "to": "Target_0"
     },
     {
-      "from": "Source_5",
-      "to": "Extend_6"
+      "from": "Read_6",
+      "to": "Iterate_7"
     },
     {
-      "from": "Extend_6",
-      "to": "Project_7"
+      "from": "Iterate_7",
+      "to": "Extend_8"
     },
     {
-      "from": "Project_7",
-      "to": "Serializer_8"
+      "from": "Extend_8",
+      "to": "Project_9"
     },
     {
-      "from": "Serializer_8",
+      "from": "Project_9",
+      "to": "Serializer_10"
+    },
+    {
+      "from": "Serializer_10",
       "to": "Target_0"
     }
   ],
@@ -44,14 +52,25 @@
       }
     },
     {
-      "id": "Source_1",
+      "id": "Read_1",
       "operator": {
         "config": {
           "access": {
             "path": "people.json",
             "root": "MappingDirectory",
             "type": "File"
-          },
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "http://example.org/jsonSource"
+      ]
+    },
+    {
+      "id": "Iterate_2",
+      "operator": {
+        "config": {
           "fields": [
             {
               "attribute": "q:$.firstName",
@@ -59,17 +78,19 @@
               "single_valued": true
             }
           ],
+          "input": "document",
           "iterator": "$[*]",
+          "ordinal": "#",
           "query_language": "http://w3id.org/rml/JSONPath"
         },
-        "type": "Source"
+        "type": "Iterate"
       },
       "origin": [
         "http://example.org/jsonSource"
       ]
     },
     {
-      "id": "Extend_2",
+      "id": "Extend_3",
       "operator": {
         "config": {
           "pairs": [
@@ -121,7 +142,7 @@
       }
     },
     {
-      "id": "Project_3",
+      "id": "Project_4",
       "operator": {
         "config": {
           "attributes": [
@@ -134,7 +155,7 @@
       }
     },
     {
-      "id": "Serializer_4",
+      "id": "Serializer_5",
       "operator": {
         "config": {
           "patterns": [
@@ -162,14 +183,25 @@
       ]
     },
     {
-      "id": "Source_5",
+      "id": "Read_6",
       "operator": {
         "config": {
           "access": {
             "path": "people.json",
             "root": "MappingDirectory",
             "type": "File"
-          },
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "http://example.org/jsonSource"
+      ]
+    },
+    {
+      "id": "Iterate_7",
+      "operator": {
+        "config": {
           "fields": [
             {
               "attribute": "q:$.lastName",
@@ -177,17 +209,19 @@
               "single_valued": true
             }
           ],
+          "input": "document",
           "iterator": "$[*]",
+          "ordinal": "#",
           "query_language": "http://w3id.org/rml/JSONPath"
         },
-        "type": "Source"
+        "type": "Iterate"
       },
       "origin": [
         "http://example.org/jsonSource"
       ]
     },
     {
-      "id": "Extend_6",
+      "id": "Extend_8",
       "operator": {
         "config": {
           "pairs": [
@@ -239,7 +273,7 @@
       }
     },
     {
-      "id": "Project_7",
+      "id": "Project_9",
       "operator": {
         "config": {
           "attributes": [
@@ -252,7 +286,7 @@
       }
     },
     {
-      "id": "Serializer_8",
+      "id": "Serializer_10",
       "operator": {
         "config": {
           "patterns": [

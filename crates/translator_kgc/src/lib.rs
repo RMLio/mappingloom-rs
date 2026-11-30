@@ -3,9 +3,9 @@
 //! following Algorithms 1–3 of Min & Hartig, adapted to RML-KGC (see HANDBOOK: The canonical pipeline).
 //!
 //! Each normalized triples map becomes one branch:
-//! a Source,
+//! a Read and an Iterate of its logical source,
 //! an Extend that binds its subject, predicate, object and graph
-//! (for a referencing object map, the object after a Join with the parent's Source),
+//! (for a referencing object map, the object after a Join with the parent's Iterate),
 //! a Project
 //! and a Serializer, which writes to the Targets of the triples map's logical
 //! targets, or else to the default Target.

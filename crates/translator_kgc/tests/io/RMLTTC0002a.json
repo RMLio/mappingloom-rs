@@ -1,44 +1,52 @@
 {
   "edges": [
     {
-      "from": "Source_1",
-      "to": "Extend_2"
+      "from": "Read_1",
+      "to": "Iterate_2"
     },
     {
-      "from": "Extend_2",
-      "to": "Project_3"
+      "from": "Iterate_2",
+      "to": "Extend_3"
     },
     {
-      "from": "Project_3",
-      "to": "Serializer_4"
+      "from": "Extend_3",
+      "to": "Project_4"
     },
     {
-      "from": "Serializer_4",
-      "to": "Target_5"
+      "from": "Project_4",
+      "to": "Serializer_5"
     },
     {
-      "from": "Serializer_4",
+      "from": "Serializer_5",
       "to": "Target_6"
     },
     {
-      "from": "Source_7",
-      "to": "Extend_8"
+      "from": "Serializer_5",
+      "to": "Target_7"
     },
     {
-      "from": "Extend_8",
-      "to": "Project_9"
+      "from": "Read_8",
+      "to": "Iterate_9"
     },
     {
-      "from": "Project_9",
-      "to": "Serializer_10"
+      "from": "Iterate_9",
+      "to": "Extend_10"
     },
     {
-      "from": "Serializer_10",
-      "to": "Target_5"
+      "from": "Extend_10",
+      "to": "Project_11"
     },
     {
-      "from": "Serializer_10",
+      "from": "Project_11",
+      "to": "Serializer_12"
+    },
+    {
+      "from": "Serializer_12",
       "to": "Target_6"
+    },
+    {
+      "from": "Serializer_12",
+      "to": "Target_7"
     }
   ],
   "nodes": [
@@ -52,14 +60,25 @@
       }
     },
     {
-      "id": "Source_1",
+      "id": "Read_1",
       "operator": {
         "config": {
           "access": {
             "path": "Friends.json",
             "root": "MappingDirectory",
             "type": "File"
-          },
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n8"
+      ]
+    },
+    {
+      "id": "Iterate_2",
+      "operator": {
+        "config": {
           "fields": [
             {
               "attribute": "q:$.age",
@@ -72,17 +91,19 @@
               "single_valued": true
             }
           ],
+          "input": "document",
           "iterator": "$[*]",
+          "ordinal": "#",
           "query_language": "http://w3id.org/rml/JSONPath"
         },
-        "type": "Source"
+        "type": "Iterate"
       },
       "origin": [
         "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n8"
       ]
     },
     {
-      "id": "Extend_2",
+      "id": "Extend_3",
       "operator": {
         "config": {
           "pairs": [
@@ -144,7 +165,7 @@
       }
     },
     {
-      "id": "Project_3",
+      "id": "Project_4",
       "operator": {
         "config": {
           "attributes": [
@@ -157,7 +178,7 @@
       }
     },
     {
-      "id": "Serializer_4",
+      "id": "Serializer_5",
       "operator": {
         "config": {
           "patterns": [
@@ -185,7 +206,7 @@
       ]
     },
     {
-      "id": "Target_5",
+      "id": "Target_6",
       "operator": {
         "config": {
           "access": {
@@ -200,7 +221,7 @@
       }
     },
     {
-      "id": "Target_6",
+      "id": "Target_7",
       "operator": {
         "config": {
           "access": {
@@ -215,14 +236,25 @@
       }
     },
     {
-      "id": "Source_7",
+      "id": "Read_8",
       "operator": {
         "config": {
           "access": {
             "path": "Friends.json",
             "root": "MappingDirectory",
             "type": "File"
-          },
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n8"
+      ]
+    },
+    {
+      "id": "Iterate_9",
+      "operator": {
+        "config": {
           "fields": [
             {
               "attribute": "q:$.id",
@@ -235,17 +267,19 @@
               "single_valued": true
             }
           ],
+          "input": "document",
           "iterator": "$[*]",
+          "ordinal": "#",
           "query_language": "http://w3id.org/rml/JSONPath"
         },
-        "type": "Source"
+        "type": "Iterate"
       },
       "origin": [
         "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n8"
       ]
     },
     {
-      "id": "Extend_8",
+      "id": "Extend_10",
       "operator": {
         "config": {
           "pairs": [
@@ -307,7 +341,7 @@
       }
     },
     {
-      "id": "Project_9",
+      "id": "Project_11",
       "operator": {
         "config": {
           "attributes": [
@@ -320,7 +354,7 @@
       }
     },
     {
-      "id": "Serializer_10",
+      "id": "Serializer_12",
       "operator": {
         "config": {
           "patterns": [

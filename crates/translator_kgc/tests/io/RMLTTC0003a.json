@@ -1,36 +1,44 @@
 {
   "edges": [
     {
-      "from": "Source_1",
-      "to": "Extend_2"
+      "from": "Read_1",
+      "to": "Iterate_2"
     },
     {
-      "from": "Extend_2",
-      "to": "Project_3"
+      "from": "Iterate_2",
+      "to": "Extend_3"
     },
     {
-      "from": "Project_3",
-      "to": "Serializer_4"
+      "from": "Extend_3",
+      "to": "Project_4"
     },
     {
-      "from": "Serializer_4",
-      "to": "Target_5"
+      "from": "Project_4",
+      "to": "Serializer_5"
     },
     {
-      "from": "Source_6",
-      "to": "Extend_7"
+      "from": "Serializer_5",
+      "to": "Target_6"
     },
     {
-      "from": "Extend_7",
-      "to": "Project_8"
+      "from": "Read_7",
+      "to": "Iterate_8"
     },
     {
-      "from": "Project_8",
-      "to": "Serializer_9"
+      "from": "Iterate_8",
+      "to": "Extend_9"
     },
     {
-      "from": "Serializer_9",
-      "to": "Target_10"
+      "from": "Extend_9",
+      "to": "Project_10"
+    },
+    {
+      "from": "Project_10",
+      "to": "Serializer_11"
+    },
+    {
+      "from": "Serializer_11",
+      "to": "Target_12"
     }
   ],
   "nodes": [
@@ -44,14 +52,25 @@
       }
     },
     {
-      "id": "Source_1",
+      "id": "Read_1",
       "operator": {
         "config": {
           "access": {
             "path": "Friends.json",
             "root": "MappingDirectory",
             "type": "File"
-          },
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n10"
+      ]
+    },
+    {
+      "id": "Iterate_2",
+      "operator": {
+        "config": {
           "fields": [
             {
               "attribute": "q:$.age",
@@ -64,17 +83,19 @@
               "single_valued": true
             }
           ],
+          "input": "document",
           "iterator": "$[*]",
+          "ordinal": "#",
           "query_language": "http://w3id.org/rml/JSONPath"
         },
-        "type": "Source"
+        "type": "Iterate"
       },
       "origin": [
         "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n10"
       ]
     },
     {
-      "id": "Extend_2",
+      "id": "Extend_3",
       "operator": {
         "config": {
           "pairs": [
@@ -136,7 +157,7 @@
       }
     },
     {
-      "id": "Project_3",
+      "id": "Project_4",
       "operator": {
         "config": {
           "attributes": [
@@ -149,7 +170,7 @@
       }
     },
     {
-      "id": "Serializer_4",
+      "id": "Serializer_5",
       "operator": {
         "config": {
           "patterns": [
@@ -177,7 +198,7 @@
       ]
     },
     {
-      "id": "Target_5",
+      "id": "Target_6",
       "operator": {
         "config": {
           "access": {
@@ -192,14 +213,25 @@
       }
     },
     {
-      "id": "Source_6",
+      "id": "Read_7",
       "operator": {
         "config": {
           "access": {
             "path": "Friends.json",
             "root": "MappingDirectory",
             "type": "File"
-          },
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n3"
+      ]
+    },
+    {
+      "id": "Iterate_8",
+      "operator": {
+        "config": {
           "fields": [
             {
               "attribute": "q:$.id",
@@ -212,17 +244,19 @@
               "single_valued": true
             }
           ],
+          "input": "document",
           "iterator": "$[*]",
+          "ordinal": "#",
           "query_language": "http://w3id.org/rml/JSONPath"
         },
-        "type": "Source"
+        "type": "Iterate"
       },
       "origin": [
         "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n3"
       ]
     },
     {
-      "id": "Extend_7",
+      "id": "Extend_9",
       "operator": {
         "config": {
           "pairs": [
@@ -284,7 +318,7 @@
       }
     },
     {
-      "id": "Project_8",
+      "id": "Project_10",
       "operator": {
         "config": {
           "attributes": [
@@ -297,7 +331,7 @@
       }
     },
     {
-      "id": "Serializer_9",
+      "id": "Serializer_11",
       "operator": {
         "config": {
           "patterns": [
@@ -325,7 +359,7 @@
       ]
     },
     {
-      "id": "Target_10",
+      "id": "Target_12",
       "operator": {
         "config": {
           "access": {

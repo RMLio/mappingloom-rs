@@ -1,71 +1,71 @@
 {
   "edges": [
     {
-      "from": "Source_1",
-      "to": "Extend_2"
+      "from": "Read_1",
+      "to": "Iterate_2"
     },
     {
-      "from": "Extend_2",
-      "to": "Project_3"
+      "from": "Iterate_2",
+      "to": "Extend_3"
     },
     {
-      "from": "Project_3",
-      "to": "Serializer_4"
+      "from": "Extend_3",
+      "to": "Project_4"
     },
     {
-      "from": "Serializer_4",
+      "from": "Project_4",
+      "to": "Serializer_5"
+    },
+    {
+      "from": "Serializer_5",
       "to": "Target_0"
     },
     {
-      "from": "Source_5",
-      "to": "Extend_6"
+      "from": "Read_6",
+      "to": "Iterate_7"
     },
     {
-      "from": "Extend_6",
-      "to": "Project_7"
+      "from": "Iterate_7",
+      "to": "Extend_8"
     },
     {
-      "from": "Project_7",
-      "to": "Serializer_8"
+      "from": "Extend_8",
+      "to": "Project_9"
     },
     {
-      "from": "Serializer_8",
+      "from": "Project_9",
+      "to": "Serializer_10"
+    },
+    {
+      "from": "Serializer_10",
       "to": "Target_0"
     },
     {
-      "from": "Source_9",
-      "to": "Extend_10"
+      "from": "Read_11",
+      "to": "Iterate_12"
     },
     {
-      "from": "Extend_10",
-      "to": "Project_11"
+      "from": "Iterate_12",
+      "to": "Extend_13"
     },
     {
-      "from": "Project_11",
-      "to": "Serializer_12"
+      "from": "Extend_13",
+      "to": "Project_14"
     },
     {
-      "from": "Serializer_12",
+      "from": "Project_14",
+      "to": "Serializer_15"
+    },
+    {
+      "from": "Serializer_15",
       "to": "Target_0"
     },
     {
-      "from": "Source_13",
-      "to": "Extend_14"
+      "from": "Read_16",
+      "to": "Iterate_17"
     },
     {
-      "from": "Extend_14",
-      "to": "Project_15"
-    },
-    {
-      "from": "Project_15",
-      "to": "Serializer_16"
-    },
-    {
-      "from": "Serializer_16",
-      "to": "Target_0"
-    },
-    {
-      "from": "Source_17",
+      "from": "Iterate_17",
       "to": "Extend_18"
     },
     {
@@ -78,6 +78,26 @@
     },
     {
       "from": "Serializer_20",
+      "to": "Target_0"
+    },
+    {
+      "from": "Read_21",
+      "to": "Iterate_22"
+    },
+    {
+      "from": "Iterate_22",
+      "to": "Extend_23"
+    },
+    {
+      "from": "Extend_23",
+      "to": "Project_24"
+    },
+    {
+      "from": "Project_24",
+      "to": "Serializer_25"
+    },
+    {
+      "from": "Serializer_25",
       "to": "Target_0"
     }
   ],
@@ -92,14 +112,25 @@
       }
     },
     {
-      "id": "Source_1",
+      "id": "Read_1",
       "operator": {
         "config": {
           "access": {
             "path": "student.json",
             "root": "MappingDirectory",
             "type": "File"
-          },
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n7"
+      ]
+    },
+    {
+      "id": "Iterate_2",
+      "operator": {
+        "config": {
           "fields": [
             {
               "attribute": "q:$.ID",
@@ -117,17 +148,19 @@
               "single_valued": true
             }
           ],
+          "input": "document",
           "iterator": "$.students[*]",
+          "ordinal": "#",
           "query_language": "http://w3id.org/rml/JSONPath"
         },
-        "type": "Source"
+        "type": "Iterate"
       },
       "origin": [
         "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n7"
       ]
     },
     {
-      "id": "Extend_2",
+      "id": "Extend_3",
       "operator": {
         "config": {
           "pairs": [
@@ -203,7 +236,7 @@
       }
     },
     {
-      "id": "Project_3",
+      "id": "Project_4",
       "operator": {
         "config": {
           "attributes": [
@@ -216,7 +249,7 @@
       }
     },
     {
-      "id": "Serializer_4",
+      "id": "Serializer_5",
       "operator": {
         "config": {
           "patterns": [
@@ -244,14 +277,25 @@
       ]
     },
     {
-      "id": "Source_5",
+      "id": "Read_6",
       "operator": {
         "config": {
           "access": {
             "path": "student.json",
             "root": "MappingDirectory",
             "type": "File"
-          },
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n7"
+      ]
+    },
+    {
+      "id": "Iterate_7",
+      "operator": {
+        "config": {
           "fields": [
             {
               "attribute": "q:$.ID",
@@ -264,17 +308,19 @@
               "single_valued": true
             }
           ],
+          "input": "document",
           "iterator": "$.students[*]",
+          "ordinal": "#",
           "query_language": "http://w3id.org/rml/JSONPath"
         },
-        "type": "Source"
+        "type": "Iterate"
       },
       "origin": [
         "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n7"
       ]
     },
     {
-      "id": "Extend_6",
+      "id": "Extend_8",
       "operator": {
         "config": {
           "pairs": [
@@ -341,7 +387,7 @@
       }
     },
     {
-      "id": "Project_7",
+      "id": "Project_9",
       "operator": {
         "config": {
           "attributes": [
@@ -354,7 +400,7 @@
       }
     },
     {
-      "id": "Serializer_8",
+      "id": "Serializer_10",
       "operator": {
         "config": {
           "patterns": [
@@ -382,14 +428,25 @@
       ]
     },
     {
-      "id": "Source_9",
+      "id": "Read_11",
       "operator": {
         "config": {
           "access": {
             "path": "student.json",
             "root": "MappingDirectory",
             "type": "File"
-          },
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n7"
+      ]
+    },
+    {
+      "id": "Iterate_12",
+      "operator": {
+        "config": {
           "fields": [
             {
               "attribute": "q:$.ID",
@@ -402,17 +459,19 @@
               "single_valued": true
             }
           ],
+          "input": "document",
           "iterator": "$.students[*]",
+          "ordinal": "#",
           "query_language": "http://w3id.org/rml/JSONPath"
         },
-        "type": "Source"
+        "type": "Iterate"
       },
       "origin": [
         "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n7"
       ]
     },
     {
-      "id": "Extend_10",
+      "id": "Extend_13",
       "operator": {
         "config": {
           "pairs": [
@@ -477,7 +536,7 @@
       }
     },
     {
-      "id": "Project_11",
+      "id": "Project_14",
       "operator": {
         "config": {
           "attributes": [
@@ -490,7 +549,7 @@
       }
     },
     {
-      "id": "Serializer_12",
+      "id": "Serializer_15",
       "operator": {
         "config": {
           "patterns": [
@@ -518,14 +577,25 @@
       ]
     },
     {
-      "id": "Source_13",
+      "id": "Read_16",
       "operator": {
         "config": {
           "access": {
             "path": "student.json",
             "root": "MappingDirectory",
             "type": "File"
-          },
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n7"
+      ]
+    },
+    {
+      "id": "Iterate_17",
+      "operator": {
+        "config": {
           "fields": [
             {
               "attribute": "q:$.ID",
@@ -538,17 +608,19 @@
               "single_valued": true
             }
           ],
+          "input": "document",
           "iterator": "$.students[*]",
+          "ordinal": "#",
           "query_language": "http://w3id.org/rml/JSONPath"
         },
-        "type": "Source"
+        "type": "Iterate"
       },
       "origin": [
         "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n7"
       ]
     },
     {
-      "id": "Extend_14",
+      "id": "Extend_18",
       "operator": {
         "config": {
           "pairs": [
@@ -615,7 +687,7 @@
       }
     },
     {
-      "id": "Project_15",
+      "id": "Project_19",
       "operator": {
         "config": {
           "attributes": [
@@ -628,7 +700,7 @@
       }
     },
     {
-      "id": "Serializer_16",
+      "id": "Serializer_20",
       "operator": {
         "config": {
           "patterns": [
@@ -656,14 +728,25 @@
       ]
     },
     {
-      "id": "Source_17",
+      "id": "Read_21",
       "operator": {
         "config": {
           "access": {
             "path": "student.json",
             "root": "MappingDirectory",
             "type": "File"
-          },
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n5"
+      ]
+    },
+    {
+      "id": "Iterate_22",
+      "operator": {
+        "config": {
           "fields": [
             {
               "attribute": "q:$.Sport",
@@ -671,17 +754,19 @@
               "single_valued": true
             }
           ],
+          "input": "document",
           "iterator": "$.students[*]",
+          "ordinal": "#",
           "query_language": "http://w3id.org/rml/JSONPath"
         },
-        "type": "Source"
+        "type": "Iterate"
       },
       "origin": [
         "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n5"
       ]
     },
     {
-      "id": "Extend_18",
+      "id": "Extend_23",
       "operator": {
         "config": {
           "pairs": [
@@ -740,7 +825,7 @@
       }
     },
     {
-      "id": "Project_19",
+      "id": "Project_24",
       "operator": {
         "config": {
           "attributes": [
@@ -753,7 +838,7 @@
       }
     },
     {
-      "id": "Serializer_20",
+      "id": "Serializer_25",
       "operator": {
         "config": {
           "patterns": [

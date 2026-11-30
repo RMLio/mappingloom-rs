@@ -1,41 +1,49 @@
 {
   "edges": [
     {
-      "from": "Source_1",
-      "to": "Extend_2"
+      "from": "Read_1",
+      "to": "Iterate_2"
     },
     {
-      "from": "Source_3",
-      "to": "Rename_4"
+      "from": "Iterate_2",
+      "to": "Extend_3"
     },
     {
-      "from": "Rename_4",
-      "to": "Extend_5"
+      "from": "Read_4",
+      "to": "Iterate_5"
     },
     {
-      "from": "Extend_2",
-      "role": "Left",
-      "to": "Join_6"
+      "from": "Iterate_5",
+      "to": "Rename_6"
     },
     {
-      "from": "Extend_5",
-      "role": "Right",
-      "to": "Join_6"
-    },
-    {
-      "from": "Join_6",
+      "from": "Rename_6",
       "to": "Extend_7"
     },
     {
+      "from": "Extend_3",
+      "role": "Left",
+      "to": "Join_8"
+    },
+    {
       "from": "Extend_7",
-      "to": "Project_8"
+      "role": "Right",
+      "to": "Join_8"
     },
     {
-      "from": "Project_8",
-      "to": "Serializer_9"
+      "from": "Join_8",
+      "to": "Extend_9"
     },
     {
-      "from": "Serializer_9",
+      "from": "Extend_9",
+      "to": "Project_10"
+    },
+    {
+      "from": "Project_10",
+      "to": "Serializer_11"
+    },
+    {
+      "from": "Serializer_11",
       "to": "Target_0"
     }
   ],
@@ -50,14 +58,25 @@
       }
     },
     {
-      "id": "Source_1",
+      "id": "Read_1",
       "operator": {
         "config": {
           "access": {
             "path": "student.json",
             "root": "MappingDirectory",
             "type": "File"
-          },
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n4"
+      ]
+    },
+    {
+      "id": "Iterate_2",
+      "operator": {
+        "config": {
           "fields": [
             {
               "attribute": "q:$.ID",
@@ -75,17 +94,19 @@
               "single_valued": true
             }
           ],
+          "input": "document",
           "iterator": "$.students[*]",
+          "ordinal": "#",
           "query_language": "http://w3id.org/rml/JSONPath"
         },
-        "type": "Source"
+        "type": "Iterate"
       },
       "origin": [
         "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n4"
       ]
     },
     {
-      "id": "Extend_2",
+      "id": "Extend_3",
       "operator": {
         "config": {
           "pairs": [
@@ -147,14 +168,25 @@
       }
     },
     {
-      "id": "Source_3",
+      "id": "Read_4",
       "operator": {
         "config": {
           "access": {
             "path": "student.json",
             "root": "MappingDirectory",
             "type": "File"
-          },
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n4"
+      ]
+    },
+    {
+      "id": "Iterate_5",
+      "operator": {
+        "config": {
           "fields": [
             {
               "attribute": "parent:q:$.ID",
@@ -172,23 +204,29 @@
               "single_valued": true
             }
           ],
+          "input": "document",
           "iterator": "$.students[*]",
+          "ordinal": "#",
           "query_language": "http://w3id.org/rml/JSONPath"
         },
-        "type": "Source"
+        "type": "Iterate"
       },
       "origin": [
         "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n4"
       ]
     },
     {
-      "id": "Rename_4",
+      "id": "Rename_6",
       "operator": {
         "config": {
           "pairs": [
             {
               "from": "#",
               "to": "parent:#"
+            },
+            {
+              "from": "document",
+              "to": "parent:document"
             }
           ]
         },
@@ -196,7 +234,7 @@
       }
     },
     {
-      "id": "Extend_5",
+      "id": "Extend_7",
       "operator": {
         "config": {
           "pairs": [
@@ -216,7 +254,7 @@
       }
     },
     {
-      "id": "Join_6",
+      "id": "Join_8",
       "operator": {
         "config": {
           "kind": "Inner",
@@ -234,7 +272,7 @@
       ]
     },
     {
-      "id": "Extend_7",
+      "id": "Extend_9",
       "operator": {
         "config": {
           "pairs": [
@@ -275,7 +313,7 @@
       }
     },
     {
-      "id": "Project_8",
+      "id": "Project_10",
       "operator": {
         "config": {
           "attributes": [
@@ -288,7 +326,7 @@
       }
     },
     {
-      "id": "Serializer_9",
+      "id": "Serializer_11",
       "operator": {
         "config": {
           "patterns": [

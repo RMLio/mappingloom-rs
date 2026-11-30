@@ -30,14 +30,22 @@ fn core_plan_is_valid() {
         attribute: name.into(),
     };
     let mut plan = Plan::new();
-    let source = plan.add(
-        Operator::Source(Box::new(SourceOp {
+    let read = plan.add(
+        Operator::Read(Box::new(ReadOp {
             access: Access::File {
                 path: "student.json".into(),
                 root: Root::MappingDirectory,
             },
+            ..Default::default()
+        })),
+        vec!["http://example.com/base/ls".into()],
+    );
+    let source = plan.add(
+        Operator::Iterate(Box::new(IterateOp {
+            input: DOCUMENT.into(),
             query_language: Some("http://w3id.org/rml/JSONPath".into()),
             iterator: Some("$.students[*]".into()),
+            ordinal: "#".into(),
             fields: vec![Field {
                 attribute: "name".into(),
                 reference: "$.Name".into(),
@@ -47,6 +55,7 @@ fn core_plan_is_valid() {
         })),
         vec!["http://example.com/base/ls".into()],
     );
+    plan.connect(read, source);
     let extend = plan.add(
         Operator::Extend(ExtendOp {
             pairs: vec![

@@ -41,13 +41,13 @@ fn access(mapping: &str) -> Access {
         .nodes
         .into_iter()
         .filter_map(|node| match node.operator {
-            Operator::Source(source) => Some(source.access),
+            Operator::Read(read) => Some(read.access),
             _ => None,
         })
         .collect();
     match accesses.as_slice() {
         [access] => access.clone(),
-        _ => panic!("one Source, not {accesses:?}"),
+        _ => panic!("one Read, not {accesses:?}"),
     }
 }
 
@@ -170,7 +170,8 @@ fn a_thing_is_read_by_the_scheme_of_its_form() {
     assert_eq!(
         error_codes(&mapping(&thing("kafka://localhost"), "rml:JSONPath", "$")),
         [(ErrorKind::Mapping, "source")]
-    );    assert_eq!(
+    );
+    assert_eq!(
         read("kafka://a,b:9093,[::1],[::1]:9094/t"),
         Access::Kafka {
             brokers: "a:9092,b:9093,[::1]:9092,[::1]:9094".into(),
@@ -264,7 +265,6 @@ fn a_join_of_a_stream_is_unsupported() {
         [(ErrorKind::Unsupported, "unbounded-join")]
     );
 }
-
 
 #[test]
 fn an_unknown_property_of_a_description_is_unsupported() {

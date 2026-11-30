@@ -4,15 +4,16 @@ use serde::Serialize;
 use crate::expression::{Expression, Term};
 
 /// An operator of the plan graph.
-/// A Source has no input and a Target no output;
+/// A Read has no input and a Target no output;
 /// a Join takes a Left and a Right input,
 /// a Union and a Target any number of inputs,
 /// and every other operator exactly one.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 #[serde(tag = "type", content = "config")]
 pub enum Operator {
-    // boxed, since a Source is much larger than the other operators
-    Source(Box<SourceOp>),
+    // boxed, since a Read and an Iterate are much larger than the other operators
+    Read(Box<ReadOp>),
+    Iterate(Box<IterateOp>),
     Extend(ExtendOp),
     Project(ProjectOp),
     Rename(RenameOp),
@@ -23,23 +24,17 @@ pub enum Operator {
     Target(TargetOp),
 }
 
-/// Yields one tuple per record:
-/// `#`, the record's zero-based position in the iteration,
-/// and each field bound to the list of its query's values.
+/// The attribute of a Read's documents.
+pub const DOCUMENT: &str = "document";
+
+/// Gives the documents of a data source, one tuple each, bound to [`DOCUMENT`]:
+/// one for a file, a URL, a database or an endpoint,
+/// one per message for Kafka and WebSocket.
+/// The documents carry the source's dialect and null values,
+/// which the Iterates on them apply.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, JsonSchema)]
-pub struct SourceOp {
+pub struct ReadOp {
     pub access: Access,
-    /// The IRI of the query language of the iterator and the field references:
-    /// a reference formulation such as JSONPath, CSV or SQL2008Query,
-    /// or a SPARQL result format, whose iterator is a SPARQL query;
-    /// absent for `OneRecord` access.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub query_language: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub iterator: Option<String>,
-    /// The prefixes that XPath queries use.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub namespaces: Vec<Namespace>,
     /// The name of the character encoding of the data, such as `UTF-16`;
     /// absent for the format's default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -52,11 +47,38 @@ pub struct SourceOp {
     /// The values that stand for no value, besides the format's own null.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub null_values: Vec<String>,
+}
+
+/// Evaluates a query on each value of its input attribute
+/// (a document, or a value with or without its node),
+/// and gives one tuple per result, in order:
+/// the input tuple with `ordinal` bound to the result's position,
+/// `bound` to the result if given,
+/// and each field to the list of its query's values on the result.
+/// The ordinal of an Iterate on a Read counts its results across documents.
+/// An outer Iterate keeps a tuple without results once, with these attributes absent.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, JsonSchema)]
+pub struct IterateOp {
+    /// The attribute whose values are iterated.
+    pub input: String,
+    /// The IRI of the query language of the iterator and the field references:
+    /// a reference formulation such as JSONPath, CSV or SQL2008Query,
+    /// or a SPARQL result format, whose iterator is a SPARQL query;
+    /// absent for a `OneRecord` document.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub query_language: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub iterator: Option<String>,
+    /// The prefixes that XPath queries use.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub namespaces: Vec<Namespace>,
+    /// The attribute of each result's position, `#` for an Iterate on a Read.
+    pub ordinal: String,
     pub fields: Vec<Field>,
 }
 
-/// Where a Source reads its records.
-/// A Source with `Kafka` or `WebSocket` access is unbounded:
+/// Where a Read reads its documents.
+/// A Read with `Kafka` or `WebSocket` access is unbounded:
 /// each message is a document of its own.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, JsonSchema)]
 #[serde(tag = "type")]

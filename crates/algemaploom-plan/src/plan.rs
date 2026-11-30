@@ -48,7 +48,8 @@ impl Plan {
         let id = |index: NodeIndex| {
             let (operator, _) = &self.graph[index];
             let name = match operator {
-                Operator::Source(_) => "Source",
+                Operator::Read(_) => "Read",
+                Operator::Iterate(_) => "Iterate",
                 Operator::Extend(_) => "Extend",
                 Operator::Project(_) => "Project",
                 Operator::Rename(_) => "Rename",

@@ -1,32 +1,47 @@
 {
   "edges": [
     {
-      "from": "Source_0",
-      "to": "Extend_1"
+      "from": "Read_0",
+      "to": "Iterate_1"
     },
     {
-      "from": "Extend_1",
-      "to": "Project_2"
+      "from": "Iterate_1",
+      "to": "Extend_2"
     },
     {
-      "from": "Project_2",
-      "to": "Serializer_3"
+      "from": "Extend_2",
+      "to": "Project_3"
     },
     {
-      "from": "Serializer_3",
-      "to": "Target_4"
+      "from": "Project_3",
+      "to": "Serializer_4"
+    },
+    {
+      "from": "Serializer_4",
+      "to": "Target_5"
     }
   ],
   "nodes": [
     {
-      "id": "Source_0",
+      "id": "Read_0",
       "operator": {
         "config": {
           "access": {
             "path": "student.json",
             "root": "MappingDirectory",
             "type": "File"
-          },
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "http://example.com/base/ls"
+      ]
+    },
+    {
+      "id": "Iterate_1",
+      "operator": {
+        "config": {
           "fields": [
             {
               "attribute": "name",
@@ -34,17 +49,19 @@
               "single_valued": true
             }
           ],
+          "input": "document",
           "iterator": "$.students[*]",
+          "ordinal": "#",
           "query_language": "http://w3id.org/rml/JSONPath"
         },
-        "type": "Source"
+        "type": "Iterate"
       },
       "origin": [
         "http://example.com/base/ls"
       ]
     },
     {
-      "id": "Extend_1",
+      "id": "Extend_2",
       "operator": {
         "config": {
           "pairs": [
@@ -91,7 +108,7 @@
       }
     },
     {
-      "id": "Project_2",
+      "id": "Project_3",
       "operator": {
         "config": {
           "attributes": [
@@ -103,7 +120,7 @@
       }
     },
     {
-      "id": "Serializer_3",
+      "id": "Serializer_4",
       "operator": {
         "config": {
           "patterns": [
@@ -136,7 +153,7 @@
       ]
     },
     {
-      "id": "Target_4",
+      "id": "Target_5",
       "operator": {
         "config": {
           "default": true

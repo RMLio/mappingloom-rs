@@ -3,11 +3,12 @@
 use algemaploom_plan::{
     ExtendOp, ExtendPair, InputRole, JoinKind, JoinOp, JoinPair, NodeIndex,
     Operator, Plan, Position, ProjectOp, QuadPattern, RenameOp, RenamePair,
-    SerializerOp, SourceOp, TargetOp,
+    SerializerOp, TargetOp, DOCUMENT,
 };
 use oxigraph::model::NamedOrBlankNodeRef;
 
 use crate::mapping::{as_node, Mapping};
+use crate::source::Source;
 use crate::term_map::{base_iri, expression, Context, Role};
 use crate::{vocab, Error, ErrorKind};
 
@@ -17,7 +18,7 @@ const PARENT: &str = "parent:";
 /// The operators of one normalized triples map, before they join the plan.
 #[derive(Debug)]
 pub struct Branch {
-    source: SourceOp,
+    source: Source,
     source_origin: Vec<String>,
     extend: ExtendOp,
     join: Option<Join>,
@@ -27,13 +28,13 @@ pub struct Branch {
     pub targets: Vec<TargetOp>,
 }
 
-/// The parent side of a referencing object map: the parent's Source, with
-/// its `#` renamed so that both sides' schemas are disjoint, an Extend with
-/// the parent keys, the Join, and the Extend of the object from the parent
-/// subject map.
+/// The parent side of a referencing object map: the parent's Read and
+/// Iterate, with its `#` and document renamed so that both sides' schemas
+/// are disjoint, an Extend with the parent keys, the Join, and the Extend of
+/// the object from the parent subject map.
 #[derive(Debug)]
 struct Join {
-    source: SourceOp,
+    source: Source,
     source_origin: Vec<String>,
     rename: RenameOp,
     keys: ExtendOp,
@@ -45,17 +46,13 @@ struct Join {
 impl Branch {
     /// Adds the branch to the plan, and returns its Serializer.
     pub fn add_to(self, plan: &mut Plan) -> NodeIndex {
-        let source = plan
-            .add(Operator::Source(Box::new(self.source)), self.source_origin);
+        let source = add_source(plan, self.source, self.source_origin);
         let extend = plan.add(Operator::Extend(self.extend), vec![]);
         plan.connect(source, extend);
         let tuples = match self.join {
             None => extend,
             Some(join) => {
-                let parent = plan.add(
-                    Operator::Source(Box::new(join.source)),
-                    join.source_origin,
-                );
+                let parent = add_source(plan, join.source, join.source_origin);
                 let rename = plan.add(Operator::Rename(join.rename), vec![]);
                 plan.connect(parent, rename);
                 // A join without conditions has no keys to bind.
@@ -97,6 +94,18 @@ impl Branch {
         plan.connect(project, serializer);
         serializer
     }
+}
+
+/// Adds a Read and its Iterate, and returns the Iterate.
+fn add_source(
+    plan: &mut Plan,
+    source: Source,
+    origin: Vec<String>,
+) -> NodeIndex {
+    let read = plan.add(Operator::Read(Box::new(source.read)), origin.clone());
+    let iterate = plan.add(Operator::Iterate(Box::new(source.iterate)), origin);
+    plan.connect(read, iterate);
+    iterate
 }
 
 /// The one subject map of a triples map.
@@ -249,7 +258,7 @@ pub fn translate(
             }
         };
     if let Some(join) = &join {
-        if !source.access.bounded() || !join.source.access.bounded() {
+        if !source.read.access.bounded() || !join.source.read.access.bounded() {
             return Err(vec![Error::new(
                 ErrorKind::Unsupported,
                 "unbounded-join",
@@ -421,10 +430,16 @@ fn join(
             source,
             source_origin,
             rename: RenameOp {
-                pairs: vec![RenamePair {
-                    from: Context::new(None, "").index(),
-                    to: parent_context.index(),
-                }],
+                pairs: vec![
+                    RenamePair {
+                        from: Context::new(None, "").index(),
+                        to: parent_context.index(),
+                    },
+                    RenamePair {
+                        from: DOCUMENT.into(),
+                        to: format!("{PARENT}{DOCUMENT}"),
+                    },
+                ],
             },
             keys: ExtendOp { pairs: parent_keys },
             join: JoinOp {

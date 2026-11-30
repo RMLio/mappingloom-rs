@@ -1,10 +1,11 @@
-//! The Source of a triples map: its logical source and the fields of its
-//! queries (Algorithm 2).
+//! The Read and the Iterate of a triples map: its logical source and the
+//! fields of its queries (Algorithm 2).
 
 use std::collections::BTreeMap;
 
 use algemaploom_plan::{
-    Access, Compression, Dialect, Field, Namespace, Root, SourceOp,
+    Access, Compression, Dialect, Field, IterateOp, Namespace, ReadOp, Root,
+    DOCUMENT,
 };
 use oxigraph::model::vocab::rdf;
 use oxigraph::model::{NamedNodeRef, NamedOrBlankNodeRef, TermRef};
@@ -12,14 +13,35 @@ use oxigraph::model::{NamedNodeRef, NamedOrBlankNodeRef, TermRef};
 use crate::mapping::{string, text, Mapping};
 use crate::{vocab, Error, ErrorKind};
 
-/// The Source that reads the logical source of `triples_map`, with one
+/// The logical source of a triples map: the Read of its data source, and
+/// the Iterate of its records, with `#` and one field per query.
+#[derive(Debug)]
+pub struct Source {
+    pub read: ReadOp,
+    pub iterate: IterateOp,
+}
+
+impl Source {
+    fn new(read: ReadOp, iterate: IterateOp) -> Self {
+        Self {
+            read,
+            iterate: IterateOp {
+                input: DOCUMENT.into(),
+                ordinal: "#".into(),
+                ..iterate
+            },
+        }
+    }
+}
+
+/// The Read and Iterate of the logical source of `triples_map`, with one
 /// field per query. A triples map without logical source reads one record
 /// (K7).
 pub fn source(
     mapping: &Mapping,
     triples_map: NamedOrBlankNodeRef<'_>,
     queries: &BTreeMap<String, String>,
-) -> Result<(SourceOp, Vec<String>), Error> {
+) -> Result<(Source, Vec<String>), Error> {
     let Some(logical_source) = mapping.node(triples_map, vocab::LOGICAL_SOURCE)
     else {
         if let Some(query) = queries.keys().next() {
@@ -30,7 +52,10 @@ pub fn source(
             )
             .at(mapping.origin(triples_map)));
         }
-        return Ok((SourceOp::default(), vec![]));
+        return Ok((
+            Source::new(ReadOp::default(), IterateOp::default()),
+            vec![],
+        ));
     };
     let origin = mapping.origin(logical_source);
     let unsupported = |message: String| {
@@ -54,26 +79,29 @@ pub fn source(
     let (query_language, namespaces) =
         reference_formulation(mapping, logical_source)
             .map_err(|failure| failure.into_error(&unsupported, &invalid))?;
-    let mut source = SourceOp {
-        query_language: Some(query_language.as_str().into()),
-        iterator: string(mapping.object(logical_source, vocab::ITERATOR)),
-        namespaces,
-        ..SourceOp::default()
-    };
-    describe(mapping, description, &mut source)
+    let mut source = Source::new(
+        ReadOp::default(),
+        IterateOp {
+            query_language: Some(query_language.as_str().into()),
+            iterator: string(mapping.object(logical_source, vocab::ITERATOR)),
+            namespaces,
+            ..IterateOp::default()
+        },
+    );
+    describe(mapping, description, &mut source.read)
         .map_err(|failure| failure.into_error(&unsupported, &invalid))?;
-    check_query_language(&source.access, query_language)
+    check_query_language(&source.read.access, query_language)
         .map_err(|failure| failure.into_error(&unsupported, &invalid))?;
     let queries_by_iterator = [vocab::SQL2008_TABLE, vocab::SQL2008_QUERY]
         .contains(&query_language)
         || vocab::SPARQL_RESULTS.contains(&query_language);
-    if queries_by_iterator && source.iterator.is_none() {
+    if queries_by_iterator && source.iterate.iterator.is_none() {
         return Err(invalid(format!(
             "a logical source with reference formulation {query_language} \
              has an iterator: its table or query"
         )));
     }
-    source.fields = queries
+    source.iterate.fields = queries
         .iter()
         .map(|(query, attribute)| Field {
             attribute: attribute.clone(),
@@ -180,12 +208,12 @@ fn namespaces(
     Ok(namespaces)
 }
 
-/// Fills in the access, encoding, compression, dialect and null values of
-/// a source description, by its type.
+/// Fills in the Read of a source description by its type: its access,
+/// encoding, compression, dialect and null values.
 fn describe(
     mapping: &Mapping,
     description: NamedOrBlankNodeRef<'_>,
-    source: &mut SourceOp,
+    source: &mut ReadOp,
 ) -> Result<(), Failure> {
     // RML-IO's properties of every source description
     let common = [vocab::NULL, vocab::ENCODING, vocab::COMPRESSION];
@@ -368,7 +396,7 @@ pub(crate) fn compression(
 fn csvw_dialect(
     mapping: &Mapping,
     dialect: NamedOrBlankNodeRef<'_>,
-    source: &mut SourceOp,
+    source: &mut ReadOp,
 ) -> Result<Dialect, Failure> {
     mapping
         .only_known_properties_in(

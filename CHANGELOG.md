@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `translator_kgc` translates every source of RML-IO and rml-io-registry except MQTT: file paths with encoding, compression and null values, XPath namespaces, CSVW tables with their dialect, D2RQ databases with SQL tables and queries, SPARQL endpoints and SPARQL queries on RDF files, DCAT distributions, and WoT Things over HTTP, Kafka and WebSocket; joins of Kafka or WebSocket sources are *unsupported*. A plan's Source has `Url`, `Database`, `SparqlEndpoint`, `Kafka` and `WebSocket` access, and `namespaces`, `encoding`, `compression` and `dialect` (see HANDBOOK: The canonical pipeline).
 
 ### Changed
+- **Breaking:** a plan reads a logical source with two operators, a `Read` of the data source's documents (access, encoding, compression, dialect, null values) and an `Iterate` of their records (`input`, query language, iterator, namespaces, `ordinal`, fields), in place of the `Source`; the parent side of a join renames `document` as it does `#`.
 - `translator_kgc`'s plan snapshot tests cover the rml-io and rml-io-registry cases (`tests/io/`).
 - Maven Central deployments are named after the artifact and its version, such as `MappingLoom 0.10.1`.
 - Every crate, the Node package and the Java jar declare the MIT license, and `LICENSE` names its holder, RDF Mapping Language (RML); the crates name Sitt Min Oo and Ben De Meester as authors.

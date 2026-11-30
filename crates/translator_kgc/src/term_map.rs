@@ -34,7 +34,7 @@ pub enum Role {
 }
 
 /// What the term maps of one triples map share: the base IRI, the
-/// attributes of their queries, which become the fields of the Source
+/// attributes of their queries, which become the fields of the Iterate
 /// (Algorithm 2), and their logical targets. Every attribute starts with
 /// `prefix`, so that the parent side of a join has attributes of its own.
 pub struct Context {
@@ -64,7 +64,7 @@ impl Context {
             .clone()
     }
 
-    /// The attribute of the Source's record position, `#`.
+    /// The attribute of the Iterate's record position, `#`.
     pub fn index(&self) -> String {
         format!("{}#", self.prefix)
     }
