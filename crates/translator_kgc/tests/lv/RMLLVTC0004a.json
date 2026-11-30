@@ -1,0 +1,244 @@
+{
+  "edges": [
+    {
+      "from": "Read_1",
+      "to": "Iterate_2"
+    },
+    {
+      "from": "Iterate_2",
+      "to": "Iterate_3"
+    },
+    {
+      "from": "Iterate_3",
+      "to": "Extend_4"
+    },
+    {
+      "from": "Extend_4",
+      "to": "Project_5"
+    },
+    {
+      "from": "Project_5",
+      "to": "Extend_6"
+    },
+    {
+      "from": "Extend_6",
+      "to": "Project_7"
+    },
+    {
+      "from": "Project_7",
+      "to": "Serializer_8"
+    },
+    {
+      "from": "Serializer_8",
+      "to": "Target_0"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "Target_0",
+      "operator": {
+        "config": {
+          "default": true
+        },
+        "type": "Target"
+      }
+    },
+    {
+      "id": "Read_1",
+      "operator": {
+        "config": {
+          "access": {
+            "path": "people.json",
+            "root": "MappingDirectory",
+            "type": "File"
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "http://example.org/jsonSource"
+      ]
+    },
+    {
+      "id": "Iterate_2",
+      "operator": {
+        "config": {
+          "bound": "v0:<it>",
+          "fields": [],
+          "input": "document",
+          "iterator": "$.people[*]",
+          "ordinal": "#",
+          "query_language": "http://w3id.org/rml/JSONPath"
+        },
+        "type": "Iterate"
+      },
+      "origin": [
+        "http://example.org/jsonSource"
+      ]
+    },
+    {
+      "id": "Iterate_3",
+      "operator": {
+        "config": {
+          "bound": "v0:name",
+          "fields": [],
+          "input": "v0:<it>",
+          "iterator": "$.name",
+          "ordinal": "v0:name.#",
+          "outer": true,
+          "query_language": "http://w3id.org/rml/JSONPath"
+        },
+        "type": "Iterate"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n0"
+      ]
+    },
+    {
+      "id": "Extend_4",
+      "operator": {
+        "config": {
+          "pairs": [
+            {
+              "attribute": "q:#",
+              "expression": {
+                "attribute": "#",
+                "type": "Reference"
+              }
+            },
+            {
+              "attribute": "q:name",
+              "expression": {
+                "attribute": "v0:name",
+                "type": "Reference"
+              }
+            }
+          ]
+        },
+        "type": "Extend"
+      },
+      "origin": [
+        "http://example.org/jsonView"
+      ]
+    },
+    {
+      "id": "Project_5",
+      "operator": {
+        "config": {
+          "attributes": [
+            "q:#",
+            "q:name",
+            "#",
+            "v0:name.#"
+          ]
+        },
+        "type": "Project"
+      },
+      "origin": [
+        "http://example.org/jsonView"
+      ]
+    },
+    {
+      "id": "Extend_6",
+      "operator": {
+        "config": {
+          "pairs": [
+            {
+              "attribute": "subject",
+              "expression": {
+                "base": "http://example.com/base/",
+                "inner": {
+                  "encoding": "IriSafe",
+                  "pieces": [
+                    {
+                      "text": "http://example.org/person/"
+                    },
+                    {
+                      "attribute": "q:name"
+                    }
+                  ],
+                  "type": "Template"
+                },
+                "type": "Iri"
+              },
+              "origin": [
+                "http://example.org/triplesMapPerson",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n4"
+              ]
+            },
+            {
+              "attribute": "predicate",
+              "expression": {
+                "term": {
+                  "iri": "http://example.org/hasSequenceNumber"
+                },
+                "type": "Constant"
+              },
+              "origin": [
+                "http://example.org/triplesMapPerson",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n3"
+              ]
+            },
+            {
+              "attribute": "object",
+              "expression": {
+                "inner": {
+                  "attribute": "q:#",
+                  "type": "Reference"
+                },
+                "type": "Literal"
+              },
+              "origin": [
+                "http://example.org/triplesMapPerson",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n3",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n1"
+              ]
+            }
+          ]
+        },
+        "type": "Extend"
+      }
+    },
+    {
+      "id": "Project_7",
+      "operator": {
+        "config": {
+          "attributes": [
+            "subject",
+            "predicate",
+            "object"
+          ]
+        },
+        "type": "Project"
+      }
+    },
+    {
+      "id": "Serializer_8",
+      "operator": {
+        "config": {
+          "patterns": [
+            {
+              "object": {
+                "attribute": "object"
+              },
+              "origin": [
+                "http://example.org/triplesMapPerson",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n3"
+              ],
+              "predicate": {
+                "attribute": "predicate"
+              },
+              "subject": {
+                "attribute": "subject"
+              }
+            }
+          ]
+        },
+        "type": "Serializer"
+      },
+      "origin": [
+        "http://example.org/triplesMapPerson"
+      ]
+    }
+  ]
+}

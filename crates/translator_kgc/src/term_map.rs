@@ -44,6 +44,9 @@ pub struct Context {
     pub queries: BTreeMap<String, String>,
     /// The logical targets of the term maps, each once.
     pub targets: Vec<NamedOrBlankNode>,
+    /// The attributes of the iteration index, which identifies a fresh
+    /// blank node: `#`, and the index of each field of a logical view.
+    pub index: Vec<String>,
 }
 
 impl Context {
@@ -53,6 +56,7 @@ impl Context {
             prefix,
             queries: BTreeMap::new(),
             targets: Vec::new(),
+            index: vec![format!("{prefix}#")],
         }
     }
 
@@ -62,11 +66,6 @@ impl Context {
             .entry(query.to_string())
             .or_insert_with(|| format!("{prefix}q:{query}"))
             .clone()
-    }
-
-    /// The attribute of the Iterate's record position, `#`.
-    pub fn index(&self) -> String {
-        format!("{}#", self.prefix)
     }
 }
 
@@ -226,7 +225,7 @@ fn value(
                 .unwrap_or(map);
             return Ok(Expression::FreshBlankNode {
                 key: mapping.origin(key),
-                index: vec![context.index()],
+                index: context.index.clone(),
             });
         }
         None => {

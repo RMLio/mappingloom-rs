@@ -1,24 +1,31 @@
 //! The Read and the Iterate of a triples map: its logical source and the
-//! fields of its queries (Algorithm 2).
+//! fields of its queries (Algorithm 2), or a logical view.
 
 use std::collections::BTreeMap;
 
 use algemaploom_plan::{
-    Access, Compression, Dialect, Field, IterateOp, Namespace, ReadOp, Root,
-    DOCUMENT,
+    Access, Compression, Dialect, Field, IterateOp, Namespace, Operator,
+    ReadOp, Root, DOCUMENT,
 };
 use oxigraph::model::vocab::rdf;
 use oxigraph::model::{NamedNodeRef, NamedOrBlankNodeRef, TermRef};
 
 use crate::mapping::{string, text, Mapping};
+use crate::view::View;
 use crate::{vocab, Error, ErrorKind};
 
-/// The logical source of a triples map: the Read of its data source, and
-/// the Iterate of its records, with `#` and one field per query.
+/// The tuples a triples map reads: the Read of its data source, the Iterate
+/// of its records, with `#` and one field per query, and for a logical view
+/// the operators of its fields.
 #[derive(Debug)]
 pub struct Source {
     pub read: ReadOp,
     pub iterate: IterateOp,
+    /// The operators after the Iterate, each with its origin.
+    pub then: Vec<(Operator, Vec<String>)>,
+    /// The attributes that a join's parent side renames, so that its schema
+    /// and the child's are disjoint; the other attributes are the queries'.
+    pub renamed: Vec<String>,
 }
 
 impl Source {
@@ -30,6 +37,44 @@ impl Source {
                 ordinal: "#".into(),
                 ..iterate
             },
+            then: Vec::new(),
+            renamed: vec!["#".into(), DOCUMENT.into()],
+        }
+    }
+}
+
+/// What a triples map reads: a logical source, which it reads with the fields
+/// of its queries, or a logical view, translated up to its rows.
+pub enum Logical<'a> {
+    Source(NamedOrBlankNodeRef<'a>),
+    View(Box<View>),
+}
+
+impl<'a> Logical<'a> {
+    pub fn new(
+        mapping: &Mapping,
+        triples_map: NamedOrBlankNodeRef<'a>,
+    ) -> Result<Self, Error> {
+        match mapping.node(triples_map, vocab::LOGICAL_SOURCE) {
+            Some(view) if mapping.object(view, vocab::VIEW_ON).is_some() => {
+                Ok(Logical::View(Box::new(View::new(mapping, view)?)))
+            }
+            _ => Ok(Logical::Source(triples_map)),
+        }
+    }
+
+    /// The tuples, with each query bound to its attribute, and the origins
+    /// of their sources.
+    pub fn source(
+        self,
+        mapping: &Mapping,
+        queries: &BTreeMap<String, String>,
+    ) -> Result<(Source, Vec<String>), Error> {
+        match self {
+            Logical::Source(triples_map) => {
+                source(mapping, triples_map, queries)
+            }
+            Logical::View(view) => view.source(queries),
         }
     }
 }
@@ -37,13 +82,12 @@ impl Source {
 /// The Read and Iterate of the logical source of `triples_map`, with one
 /// field per query. A triples map without logical source reads one record
 /// (K7).
-pub fn source(
+fn source(
     mapping: &Mapping,
     triples_map: NamedOrBlankNodeRef<'_>,
     queries: &BTreeMap<String, String>,
 ) -> Result<(Source, Vec<String>), Error> {
-    let Some(logical_source) = mapping.node(triples_map, vocab::LOGICAL_SOURCE)
-    else {
+    let Some(node) = mapping.node(triples_map, vocab::LOGICAL_SOURCE) else {
         if let Some(query) = queries.keys().next() {
             return Err(Error::new(
                 ErrorKind::Mapping,
@@ -57,6 +101,24 @@ pub fn source(
             vec![],
         ));
     };
+    let (mut source, query_language) = logical_source(mapping, node)?;
+    source.iterate.fields = queries
+        .iter()
+        .map(|(query, attribute)| Field {
+            attribute: attribute.clone(),
+            reference: query.clone(),
+            single_valued: single_valued(query_language, query),
+        })
+        .collect();
+    Ok((source, vec![mapping.origin(node)]))
+}
+
+/// The Read and Iterate of a logical source, without fields, and its query
+/// language.
+pub(crate) fn logical_source<'a>(
+    mapping: &'a Mapping,
+    logical_source: NamedOrBlankNodeRef<'a>,
+) -> Result<(Source, NamedNodeRef<'a>), Error> {
     let origin = mapping.origin(logical_source);
     let unsupported = |message: String| {
         Error::new(ErrorKind::Unsupported, "source", message).at(origin.clone())
@@ -64,9 +126,6 @@ pub fn source(
     let invalid = |message: String| {
         Error::new(ErrorKind::Mapping, "source", message).at(origin.clone())
     };
-    if mapping.object(logical_source, vocab::VIEW_ON).is_some() {
-        return Err(unsupported("logical views are not translated yet".into()));
-    }
     mapping
         .only_known_properties(
             logical_source,
@@ -101,15 +160,7 @@ pub fn source(
              has an iterator: its table or query"
         )));
     }
-    source.iterate.fields = queries
-        .iter()
-        .map(|(query, attribute)| Field {
-            attribute: attribute.clone(),
-            reference: query.clone(),
-            single_valued: single_valued(query_language, query),
-        })
-        .collect();
-    Ok((source, vec![origin]))
+    Ok((source, query_language))
 }
 
 /// Why a source can't be translated: a feature the translator doesn't
@@ -623,7 +674,10 @@ fn has_scheme(url: &str) -> bool {
 /// Whether a query gives at most one value per record: a CSV or SQL column,
 /// a SPARQL variable, or a JSONPath without wildcard, recursive descent,
 /// filter, union or slice. An XPath may select several nodes.
-fn single_valued(query_language: NamedNodeRef<'_>, query: &str) -> bool {
+pub(crate) fn single_valued(
+    query_language: NamedNodeRef<'_>,
+    query: &str,
+) -> bool {
     if [vocab::CSV, vocab::SQL2008_TABLE, vocab::SQL2008_QUERY]
         .contains(&query_language)
         || vocab::SPARQL_RESULTS.contains(&query_language)

@@ -128,6 +128,16 @@ impl Mapping {
         }
     }
 
+    /// The logical views, each once.
+    pub fn views(&self) -> Vec<NamedOrBlankNodeRef<'_>> {
+        let mut seen = HashSet::new();
+        self.graph
+            .triples_for_predicate(vocab::VIEW_ON)
+            .map(|triple| triple.subject)
+            .filter(|view| seen.insert(*view))
+            .collect()
+    }
+
     /// The node of the original mapping document that `node` stands for: the
     /// node itself, its `nf:origin` if a rule created it, and a skolem IRI
     /// for a blank node.

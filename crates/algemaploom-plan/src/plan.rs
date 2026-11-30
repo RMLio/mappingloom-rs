@@ -53,6 +53,7 @@ impl Plan {
                 Operator::Extend(_) => "Extend",
                 Operator::Project(_) => "Project",
                 Operator::Rename(_) => "Rename",
+                Operator::Number(_) => "Number",
                 Operator::Join(_) => "Join",
                 Operator::Union => "Union",
                 Operator::Serializer(_) => "Serializer",

@@ -15,6 +15,7 @@ mod source;
 mod target;
 mod term_map;
 mod triples_map;
+mod view;
 mod vocab;
 
 use std::fmt::Display;
@@ -110,6 +111,11 @@ pub fn translate(
         errors.extend(
             triples_map::check_subject_map(&mapping, triples_map).err(),
         );
+    }
+    // A logical view that no triples map reads is checked too
+    // (RMLLVTC0008d); the errors of one that is read are reported once.
+    for view in mapping.views() {
+        errors.extend(view::View::new(&mapping, view).err());
     }
     errors.extend(same_file_targets(&branches));
     // The normal form has no order, so errors and branches are sorted by

@@ -24,6 +24,8 @@ iris! { "http://w3id.org/rml/":
     DATATYPE_MAP = "datatypeMap",
     DEFAULT_GRAPH = "defaultGraph",
     ENCODING = "encoding",
+    FIELD = "field",
+    FIELD_NAME = "fieldName",
     FILE_PATH = "FilePath",
     FUNCTION_EXECUTION = "functionExecution",
     FUNCTION_MAP = "functionMap",

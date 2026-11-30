@@ -181,8 +181,8 @@ underlying messages, outermost first). The kinds and their codes:
 | syntax | `invalid-turtle` | the mapping is not valid Turtle; one record per error, with its location (`api` checks the syntax first; `translator_kgc` called directly reports it without location) |
 | syntax | `invalid-shexml` | the mapping is not valid ShExML |
 | mapping | `invalid-mapping` | a legacy translator rejected the mapping; its messages are the causes |
-| mapping | `subject-maps`, `predicate-object-map`, `expressions`, `invalid-template`, `invalid-constant`, `constant-blank-node`, `invalid-term-type`, `no-expression`, `invalid-reference`, `datatype-and-language`, `datatype-or-language-without-literal`, `reference-without-logical-source`, `logical-target`, `source`, `target`, `function`, `condition` | the canonical translator rejected the mapping; the record's `origin` is the term map or triples map |
-| unsupported | `feature`, `source`, `target`, `function` | the canonical translator doesn't translate a gather map, star map, logical view, MQTT source, target other than a file path, or non-constant function, parameter or return map yet |
+| mapping | `subject-maps`, `predicate-object-map`, `expressions`, `invalid-template`, `invalid-constant`, `constant-blank-node`, `invalid-term-type`, `no-expression`, `invalid-reference`, `datatype-and-language`, `datatype-or-language-without-literal`, `reference-without-logical-source`, `logical-target`, `source`, `target`, `function`, `condition`, `view`, `view-key`, `field`, `field-name`, `field-cycle` | the canonical translator rejected the mapping; the record's `origin` is the term map, triples map, logical view or field |
+| unsupported | `feature`, `source`, `target`, `function`, `view`, `field`, `unbounded-index` | the canonical translator doesn't translate a gather map, star map, view join, MQTT source, target other than a file path, or non-constant function, parameter or return map yet |
 | unsupported | `unsupported-language` | the language has no translator yet (`r2rml`) |
 | internal | `panic` | the translator panicked |
 | internal | `normalizer` | the normalizer failed on a valid Turtle document |
@@ -333,11 +333,33 @@ RML-KGC asks for more, and the plans differ from the paper in these points:
 - An empty string is a value;
   only the format's nulls and the `rml:null` values are absent (RMLSTC0004a, RMLFNMLTC0007-CSV).
 
+A triples map on a logical view reads the view's rows (`view.rs`):
+the Read and Iterate of the logical source under the views, whose Iterate binds each record's node to `v0:<it>`,
+then per field, in the order of the field names,
+an Iterate on its parent's result (the record at the top) that binds the field's result to `v<d>:<path>` and its index to `v<d>:<path>.#`,
+an outer Iterate, so that a row without results stays.
+`d` is the number of views under the view, so that the fields of a view on a view keep names of their own.
+An expression field's reference is the Iterate's query in the reference formulation of its parent,
+an iterable field's iterator in its reference formulation, which it parses its parent's values with when it declares one (RMLLVTC0007a: a value with a lexical form is parsed, a node is queried),
+and a template or constant field is an Extend and an Iterate on its values, with each query of a template a list field of its parent's Iterate.
+A query reads a node, so a field that queries a value without one (a CSV field's, a computed field's, a key of an inner view) is a *mapping* error, unless it declares a reference formulation.
+A field of a view on a view iterates a key of the inner view;
+its `#` is the inner view's record's `#` if the inner view gives one row per record (all its fields single-valued),
+and otherwise a Number of the inner view's rows by their iteration index, added only if a reference reads it, so that a view on a view streams otherwise.
+Each operator has its own origin: the Read and Iterate of the logical source, a field's Iterate and Extend the field, the rest the view.
+An Extend binds each query of the triples map to its key (`#`, an expression field's path, or a field's path with `.#`),
+and a Project keeps these and the iteration index, `#` and the index of every field,
+which the fresh blank nodes of the triples map take as their index.
+A reference to anything else, such as an iterable field or `<it>`, is a *mapping* error (`view-key`),
+as are a cycle through `rml:viewOn` or through fields, and two fields of one parent with one name.
+Every logical view is checked, also one that no triples map reads (RMLLVTC0008d).
+A triples map without predicate-object map is checked with its source, so its view's errors are reported too.
+
 A referencing object map that `same-source-joins` left
 (one with join conditions, or over another logical source)
 becomes a Join, as in Algorithm 1:
 the child's Extend binds the subject, predicate and graph and the child map of each join condition (`key:<i>`);
-the parent's Read and Iterate, with their attributes prefixed `parent:` (its fields by name, `#` and `document` by a Rename),
+the parent's source, with its attributes prefixed `parent:` (its queries by name, and by a Rename `#` and `document`, or a view's iteration index),
 and an Extend of the parent maps (`parent:key:<i>`) are its Right input;
 the Inner Join compares the keys pairwise, by lexical form,
 and an Extend after it binds the object from the parent's subject map,

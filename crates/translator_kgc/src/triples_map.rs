@@ -3,12 +3,12 @@
 use algemaploom_plan::{
     ExtendOp, ExtendPair, InputRole, JoinKind, JoinOp, JoinPair, NodeIndex,
     Operator, Plan, Position, ProjectOp, QuadPattern, RenameOp, RenamePair,
-    SerializerOp, TargetOp, DOCUMENT,
+    SerializerOp, TargetOp,
 };
 use oxigraph::model::NamedOrBlankNodeRef;
 
 use crate::mapping::{as_node, Mapping};
-use crate::source::Source;
+use crate::source::{Logical, Source};
 use crate::term_map::{base_iri, expression, Context, Role};
 use crate::{vocab, Error, ErrorKind};
 
@@ -28,10 +28,10 @@ pub struct Branch {
     pub targets: Vec<TargetOp>,
 }
 
-/// The parent side of a referencing object map: the parent's Read and
-/// Iterate, with its `#` and document renamed so that both sides' schemas
-/// are disjoint, an Extend with the parent keys, the Join, and the Extend of
-/// the object from the parent subject map.
+/// The parent side of a referencing object map: the parent's source, with
+/// the attributes other than its queries' renamed so that both sides'
+/// schemas are disjoint, an Extend with the parent keys, the Join, and the
+/// Extend of the object from the parent subject map.
 #[derive(Debug)]
 struct Join {
     source: Source,
@@ -96,16 +96,42 @@ impl Branch {
     }
 }
 
-/// Adds a Read and its Iterate, and returns the Iterate.
+/// Adds a Read, its Iterate and the operators after it, and returns the
+/// last.
 fn add_source(
     plan: &mut Plan,
     source: Source,
     origin: Vec<String>,
 ) -> NodeIndex {
     let read = plan.add(Operator::Read(Box::new(source.read)), origin.clone());
-    let iterate = plan.add(Operator::Iterate(Box::new(source.iterate)), origin);
-    plan.connect(read, iterate);
-    iterate
+    let mut last =
+        plan.add(Operator::Iterate(Box::new(source.iterate)), origin);
+    plan.connect(read, last);
+    for (operator, origin) in source.then {
+        let next = plan.add(operator, origin);
+        plan.connect(last, next);
+        last = next;
+    }
+    last
+}
+
+/// What a triples map reads, and the context of its term maps, whose fresh
+/// blank nodes take a view's iteration index as their index.
+fn context<'a>(
+    mapping: &'a Mapping,
+    triples_map: NamedOrBlankNodeRef<'a>,
+    prefix: &'static str,
+) -> (Context, Result<Logical<'a>, Error>) {
+    let logical = Logical::new(mapping, triples_map);
+    let mut context = Context::new(base_iri(mapping, triples_map), prefix);
+    if let Ok(Logical::View(view)) = &logical {
+        context.index = view
+            .index()
+            .iter()
+            .map(|attribute| format!("{prefix}{attribute}"))
+            .collect();
+    }
+    (context, logical)
 }
 
 /// The one subject map of a triples map.
@@ -127,16 +153,20 @@ pub fn subject_map<'a>(
     }
 }
 
-/// Checks the subject map of a triples map without predicate-object maps,
-/// which gives no branch, so that a feature it uses, such as a gather map, is
-/// reported rather than dropped.
+/// Checks the subject map and the source of a triples map without
+/// predicate-object maps, which gives no branch, so that a feature they use,
+/// such as a gather map, or an error in a logical view, is reported rather
+/// than dropped.
 pub fn check_subject_map(
     mapping: &Mapping,
     triples_map: NamedOrBlankNodeRef<'_>,
 ) -> Result<(), Error> {
     let map = subject_map(mapping, triples_map)?;
     let mut context = Context::new(base_iri(mapping, triples_map), "");
-    expression(mapping, map, Role::Subject, &mut context).map(|_| ())
+    expression(mapping, map, Role::Subject, &mut context)?;
+    Logical::new(mapping, triples_map)?
+        .source(mapping, &context.queries)
+        .map(|_| ())
 }
 
 /// Translates a normalized triples map: one subject map and one
@@ -195,7 +225,7 @@ pub fn translate(
         maps.push(("graph", Role::Graph, graph_map));
     }
 
-    let mut context = Context::new(base_iri(mapping, triples_map), "");
+    let (mut context, logical) = context(mapping, triples_map, "");
     let pom_origin = mapping.origin(pom);
     let mut pairs = Vec::new();
     let mut errors = Vec::new();
@@ -248,15 +278,16 @@ pub fn translate(
     targets.sort_by_cached_key(|target| format!("{target:?}"));
     // Two logical targets with equal descriptions are one Target.
     targets.dedup();
-    let (source, source_origin) =
-        match crate::source::source(mapping, triples_map, &context.queries) {
-            Ok(source) if errors.is_empty() => source,
-            Ok(_) => return Err(errors),
-            Err(error) => {
-                errors.push(error);
-                return Err(errors);
-            }
-        };
+    let (source, source_origin) = match logical
+        .and_then(|logical| logical.source(mapping, &context.queries))
+    {
+        Ok(source) if errors.is_empty() => source,
+        Ok(_) => return Err(errors),
+        Err(error) => {
+            errors.push(error);
+            return Err(errors);
+        }
+    };
     if let Some(join) = &join {
         if !source.read.access.bounded() || !join.source.read.access.bounded() {
             return Err(vec![Error::new(
@@ -323,7 +354,7 @@ fn join(
     ) {
         errors.push(unsupported(object_map, message));
     }
-    let mut parent_context = Context::new(base_iri(mapping, parent), PARENT);
+    let (mut parent_context, logical) = context(mapping, parent, PARENT);
     let object = subject_map(mapping, parent)
         .map_err(|error| vec![error])
         .and_then(|map| {
@@ -384,8 +415,8 @@ fn join(
     }
     // The parent's source is checked here only, if the parent has no
     // predicate-object map of its own.
-    let source =
-        crate::source::source(mapping, parent, &parent_context.queries);
+    let source = logical
+        .and_then(|logical| logical.source(mapping, &parent_context.queries));
     let ((parent_map, object), (source, source_origin)) = match (object, source)
     {
         (Ok(object), Ok(source)) if errors.is_empty() => (object, source),
@@ -422,6 +453,16 @@ fn join(
         });
         pairs.push(JoinPair { left, right });
     }
+    let rename = RenameOp {
+        pairs: source
+            .renamed
+            .iter()
+            .map(|attribute| RenamePair {
+                from: attribute.clone(),
+                to: format!("{PARENT}{attribute}"),
+            })
+            .collect(),
+    };
     let mut origin = object_origin;
     origin.push(rom_origin.clone());
     origin.push(mapping.origin(parent_map));
@@ -429,18 +470,7 @@ fn join(
         Join {
             source,
             source_origin,
-            rename: RenameOp {
-                pairs: vec![
-                    RenamePair {
-                        from: Context::new(None, "").index(),
-                        to: parent_context.index(),
-                    },
-                    RenamePair {
-                        from: DOCUMENT.into(),
-                        to: format!("{PARENT}{DOCUMENT}"),
-                    },
-                ],
-            },
+            rename,
             keys: ExtendOp { pairs: parent_keys },
             join: JoinOp {
                 kind: JoinKind::Inner,

@@ -1,0 +1,14 @@
+{
+  "errors": [
+    {
+      "code": "view",
+      "kind": "Mapping",
+      "message": "a logical view is on itself, through the views it is on"
+    },
+    {
+      "code": "view",
+      "kind": "Mapping",
+      "message": "a logical view is on itself, through the views it is on"
+    }
+  ]
+}

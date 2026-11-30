@@ -555,8 +555,15 @@
       "type": "string"
     },
     "IterateOp": {
-      "description": "Evaluates a query on each value of its input attribute\n(a document, or a value with or without its node),\nand gives one tuple per result, in order:\nthe input tuple with `ordinal` bound to the result's position,\n`bound` to the result if given,\nand each field to the list of its query's values on the result.\nThe ordinal of an Iterate on a Read counts its results across documents.\nAn outer Iterate keeps a tuple without results once, with these attributes absent.",
+      "description": "Evaluates a query on each value of its input attribute\n(a document, or a value with or without its node),\nand gives one tuple per result, in order:\nthe input tuple with `ordinal` bound to the result's position,\n`bound` to the result if given,\nand each field to the list of its query's values on the result.\nThe ordinal and the bound attribute replace an input attribute of the same name.\nThe ordinal of an Iterate on a Read counts its results across documents.\nAn outer Iterate keeps a tuple without results once, with these attributes absent.\nWithout query language and iterator, each value is its own one result.\nAn Iterate that reads a node does so along a path from the Iterate that bound it,\nthrough operators with one consumer each, none a Join, Union or Number.",
       "properties": {
+        "bound": {
+          "description": "The attribute of the result itself, with its node.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "fields": {
           "items": {
             "$ref": "#/$defs/Field"
@@ -568,6 +575,7 @@
           "type": "string"
         },
         "iterator": {
+          "description": "The query; absent for the query language's default iterator.",
           "type": [
             "string",
             "null"
@@ -583,6 +591,14 @@
         "ordinal": {
           "description": "The attribute of each result's position, `#` for an Iterate on a Read.",
           "type": "string"
+        },
+        "outer": {
+          "description": "Whether a tuple without results stays.",
+          "type": "boolean"
+        },
+        "parse": {
+          "description": "Whether each value's lexical form is parsed as a document of the query language,\nwith its default dialect and the null values of the document the value came from.",
+          "type": "boolean"
         },
         "query_language": {
           "description": "The IRI of the query language of the iterator and the field references:\na reference formulation such as JSONPath, CSV or SQL2008Query,\nor a SPARQL result format, whose iterator is a SPARQL query;\nabsent for a `OneRecord` document.",
@@ -683,6 +699,25 @@
       ],
       "type": "object"
     },
+    "NumberOp": {
+      "description": "Binds `attribute` to the zero-based position of each tuple,\nwith the tuples ordered by the attributes `order`, ordinals compared in turn;\nan absent value sorts first.\nIt replaces an input attribute of the same name,\nand gives nothing until its input ends, so it reads a bounded input only.",
+      "properties": {
+        "attribute": {
+          "type": "string"
+        },
+        "order": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "attribute",
+        "order"
+      ],
+      "type": "object"
+    },
     "Operator": {
       "description": "An operator of the plan graph.\nA Read has no input and a Target no output;\na Join takes a Left and a Right input,\na Union and a Target any number of inputs,\nand every other operator exactly one.",
       "oneOf": [
@@ -757,6 +792,22 @@
             },
             "type": {
               "const": "Rename",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "config"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "config": {
+              "$ref": "#/$defs/NumberOp"
+            },
+            "type": {
+              "const": "Number",
               "type": "string"
             }
           },

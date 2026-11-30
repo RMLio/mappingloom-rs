@@ -1,0 +1,9 @@
+{
+  "errors": [
+    {
+      "code": "view-key",
+      "kind": "Mapping",
+      "message": "the logical view has no key Name"
+    }
+  ]
+}

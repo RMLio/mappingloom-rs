@@ -17,6 +17,7 @@ pub enum Operator {
     Extend(ExtendOp),
     Project(ProjectOp),
     Rename(RenameOp),
+    Number(NumberOp),
     Join(JoinOp),
     /// The bag union of inputs with equal schemas.
     Union,
@@ -55,8 +56,12 @@ pub struct ReadOp {
 /// the input tuple with `ordinal` bound to the result's position,
 /// `bound` to the result if given,
 /// and each field to the list of its query's values on the result.
+/// The ordinal and the bound attribute replace an input attribute of the same name.
 /// The ordinal of an Iterate on a Read counts its results across documents.
 /// An outer Iterate keeps a tuple without results once, with these attributes absent.
+/// Without query language and iterator, each value is its own one result.
+/// An Iterate that reads a node does so along a path from the Iterate that bound it,
+/// through operators with one consumer each, none a Join, Union or Number.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, JsonSchema)]
 pub struct IterateOp {
     /// The attribute whose values are iterated.
@@ -67,13 +72,24 @@ pub struct IterateOp {
     /// absent for a `OneRecord` document.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub query_language: Option<String>,
+    /// The query; absent for the query language's default iterator.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub iterator: Option<String>,
     /// The prefixes that XPath queries use.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub namespaces: Vec<Namespace>,
+    /// Whether each value's lexical form is parsed as a document of the query language,
+    /// with its default dialect and the null values of the document the value came from.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub parse: bool,
     /// The attribute of each result's position, `#` for an Iterate on a Read.
     pub ordinal: String,
+    /// Whether a tuple without results stays.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub outer: bool,
+    /// The attribute of the result itself, with its node.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bound: Option<String>,
     pub fields: Vec<Field>,
 }
 
@@ -210,6 +226,17 @@ pub struct RenameOp {
 pub struct RenamePair {
     pub from: String,
     pub to: String,
+}
+
+/// Binds `attribute` to the zero-based position of each tuple,
+/// with the tuples ordered by the attributes `order`, ordinals compared in turn;
+/// an absent value sorts first.
+/// It replaces an input attribute of the same name,
+/// and gives nothing until its input ends, so it reads a bounded input only.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct NumberOp {
+    pub attribute: String,
+    pub order: Vec<String>,
 }
 
 /// Joins the tuples of its Left and Right inputs, whose schemas are disjoint.

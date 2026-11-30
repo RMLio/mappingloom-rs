@@ -1,0 +1,9 @@
+{
+  "errors": [
+    {
+      "code": "field-name",
+      "kind": "Mapping",
+      "message": "two fields of one parent are named name"
+    }
+  ]
+}

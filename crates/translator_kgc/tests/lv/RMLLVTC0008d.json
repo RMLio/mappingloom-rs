@@ -1,0 +1,9 @@
+{
+  "errors": [
+    {
+      "code": "field-cycle",
+      "kind": "Mapping",
+      "message": "a field holds itself, through the fields it holds"
+    }
+  ]
+}
