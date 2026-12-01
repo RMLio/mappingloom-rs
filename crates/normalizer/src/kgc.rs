@@ -273,7 +273,7 @@ WHERE {
     ?ptm rml:subjectMap ?psm .
     ?psm ?p ?v .
     FILTER (?p IN (rml:constant, rml:reference, rml:template,
-        rml:functionExecution, rml:termType))
+        rml:functionExecution, rml:returnMap, rml:condition, rml:termType))
 }"
 );
 

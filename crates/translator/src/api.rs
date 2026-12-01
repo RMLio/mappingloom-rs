@@ -79,7 +79,8 @@ fn translate_unguarded(
         warnings.push(Record::new(
             Kind::Request,
             "at-risk",
-            "the legacy translators are at risk: a minor release removes              them once each language has a canonical pipeline"
+            "the legacy translators are at risk: a minor release removes \
+             them once each language has a canonical pipeline"
                 .to_string(),
         ));
     }

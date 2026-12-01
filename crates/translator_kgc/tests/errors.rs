@@ -167,6 +167,33 @@ fn two_logical_targets_on_one_file_are_a_mapping_error() {
     );
 }
 
+/// A graph map of the default graph routes to its logical target as any
+/// graph map does, so it meets the subject map's target on the same file.
+#[test]
+fn the_default_graph_map_keeps_its_logical_target() {
+    let target = |serialization| {
+        format!(
+            "[ rml:target [ a rml:FilePath ; rml:path \"./out.nq\" ] ;
+               rml:serialization formats:{serialization} ]"
+        )
+    };
+    assert_eq!(
+        error_codes(
+            &format!(
+                "[ rml:constant <http://example.com/s> ; rml:logicalTarget {} ]",
+                target("N-Quads")
+            ),
+            &format!(
+                "[ rml:predicate <http://example.com/p> ; rml:object 1 ;
+                   rml:graphMap [ rml:constant rml:defaultGraph ;
+                                  rml:logicalTarget {} ] ]",
+                target("Turtle")
+            )
+        ),
+        [(ErrorKind::Mapping, "target")]
+    );
+}
+
 #[test]
 fn a_logical_target_is_a_node_on_a_term_map() {
     assert_eq!(

@@ -249,7 +249,8 @@ pub fn translate(
             .at(mapping.origin(pom.unwrap_or(triples_map)))]
         })?;
     // A constant default graph is the absent graph of a quad pattern.
-    let graph_map = mapping.node(pom, vocab::GRAPH_MAP).filter(|map| {
+    let graph_node = mapping.node(pom, vocab::GRAPH_MAP);
+    let graph_map = graph_node.filter(|map| {
         mapping.object(*map, vocab::CONSTANT)
             != Some(vocab::DEFAULT_GRAPH.into())
     });
@@ -279,6 +280,15 @@ pub fn translate(
     let pom_origin = mapping.origin(pom);
     let mut pairs = Vec::new();
     let mut errors = Vec::new();
+    // the default graph binds no attribute, but its map is checked and
+    // routes to its logical targets as any graph map does
+    if let Some(default_graph) = graph_node.filter(|_| graph_map.is_none()) {
+        if let Err(error) =
+            expression(mapping, default_graph, Role::Graph, &mut context)
+        {
+            errors.push(error);
+        }
+    }
     for (attribute, role, map) in &maps {
         match expression(mapping, *map, *role, &mut context) {
             Ok(expression) => {
