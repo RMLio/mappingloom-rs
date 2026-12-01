@@ -3,12 +3,12 @@
     {
       "code": "view",
       "kind": "Mapping",
-      "message": "a logical view is on itself, through the views it is on"
+      "message": "a logical view reads itself, through the views it is on or joins"
     },
     {
       "code": "view",
       "kind": "Mapping",
-      "message": "a logical view is on itself, through the views it is on"
+      "message": "a logical view reads itself, through the views it is on or joins"
     }
   ]
 }

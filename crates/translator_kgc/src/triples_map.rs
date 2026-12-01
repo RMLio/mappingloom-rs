@@ -8,7 +8,7 @@ use algemaploom_plan::{
 use oxigraph::model::NamedOrBlankNodeRef;
 
 use crate::mapping::{as_node, Mapping};
-use crate::source::{Logical, Source};
+use crate::source::{Logical, Source, Then};
 use crate::term_map::{base_iri, expression, Context, Role};
 use crate::{vocab, Error, ErrorKind};
 
@@ -107,10 +107,26 @@ fn add_source(
     let mut last =
         plan.add(Operator::Iterate(Box::new(source.iterate)), origin);
     plan.connect(read, last);
-    for (operator, origin) in source.then {
-        let next = plan.add(operator, origin);
-        plan.connect(last, next);
-        last = next;
+    for then in source.then {
+        last = match then {
+            Then::Operator(operator, origin) => {
+                let next = plan.add(operator, origin);
+                plan.connect(last, next);
+                next
+            }
+            Then::Join {
+                join,
+                right,
+                right_origin,
+                origin,
+            } => {
+                let right = add_source(plan, *right, right_origin);
+                let joined = plan.add(Operator::Join(join), origin);
+                plan.connect_as(last, joined, InputRole::Left);
+                plan.connect_as(right, joined, InputRole::Right);
+                joined
+            }
+        };
     }
     last
 }
@@ -475,6 +491,8 @@ fn join(
             join: JoinOp {
                 kind: JoinKind::Inner,
                 pairs,
+                ordinal: None,
+                order: vec![],
             },
             object: ExtendOp {
                 pairs: vec![ExtendPair {

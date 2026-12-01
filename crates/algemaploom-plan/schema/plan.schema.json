@@ -622,6 +622,11 @@
           "const": "Inner",
           "description": "The union t ∪ t′ of every matching tuple pair.",
           "type": "string"
+        },
+        {
+          "const": "LeftOuter",
+          "description": "The inner result, and each Left tuple without match, with the Right attributes absent.",
+          "type": "string"
         }
       ]
     },
@@ -630,6 +635,20 @@
       "properties": {
         "kind": {
           "$ref": "#/$defs/JoinKind"
+        },
+        "order": {
+          "description": "The Right attributes that order a Left tuple's matches for `ordinal`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "ordinal": {
+          "description": "The attribute of the zero-based rank of t′ among t's matches,\nwhich are ordered by the Right attributes `order` as a Number orders them;\nabsent for none.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "pairs": {
           "items": {

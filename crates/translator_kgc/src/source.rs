@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 
 use algemaploom_plan::{
-    Access, Compression, Dialect, Field, IterateOp, Namespace, Operator,
-    ReadOp, Root, DOCUMENT,
+    Access, Compression, Dialect, Field, IterateOp, JoinOp, Namespace,
+    Operator, ReadOp, Root, DOCUMENT,
 };
 use oxigraph::model::vocab::rdf;
 use oxigraph::model::{NamedNodeRef, NamedOrBlankNodeRef, TermRef};
@@ -21,8 +21,8 @@ use crate::{vocab, Error, ErrorKind};
 pub struct Source {
     pub read: ReadOp,
     pub iterate: IterateOp,
-    /// The operators after the Iterate, each with its origin.
-    pub then: Vec<(Operator, Vec<String>)>,
+    /// The operators after the Iterate.
+    pub then: Vec<Then>,
     /// The attributes that a join's parent side renames, so that its schema
     /// and the child's are disjoint; the other attributes are the queries'.
     pub renamed: Vec<String>,
@@ -41,6 +41,21 @@ impl Source {
             renamed: vec!["#".into(), DOCUMENT.into()],
         }
     }
+}
+
+/// An operator after the Iterate of a source.
+#[derive(Debug)]
+pub enum Then {
+    /// An operator with one input, and its origin.
+    Operator(Operator, Vec<String>),
+    /// A Join, whose Left input is the operators before it, and whose Right
+    /// input is a source of its own, with the origin of its logical source.
+    Join {
+        join: JoinOp,
+        right: Box<Source>,
+        right_origin: Vec<String>,
+        origin: Vec<String>,
+    },
 }
 
 /// What a triples map reads: a logical source, which it reads with the fields

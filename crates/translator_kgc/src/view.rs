@@ -5,18 +5,21 @@
 //! The attributes of a view are named after its depth `d`, the number of
 //! views it is on: `v0:<it>` is the record of a view on a logical source,
 //! `v{d}:{path}` a field's result and `v{d}:{path}.#` its index, so that the
-//! fields of a view on a view never meet those of the view it is on.
+//! fields of a view on a view never meet those of the view it is on. The
+//! attributes of the `n`-th join of the views being translated start with
+//! `j{n}:`.
 
 use std::collections::BTreeMap;
 
 use algemaploom_plan::{
-    Encoding, Expression, ExtendOp, ExtendPair, Field, IterateOp, NumberOp,
-    Operator, Piece, ProjectOp,
+    Encoding, Expression, ExtendOp, ExtendPair, Field, IterateOp, JoinKind,
+    JoinOp, JoinPair, NumberOp, Operator, Piece, ProjectOp, RenameOp,
+    RenamePair,
 };
 use oxigraph::model::{NamedNodeRef, NamedOrBlankNodeRef, TermRef};
 
 use crate::mapping::{as_node, string, text, Mapping};
-use crate::source::{logical_source, single_valued, Source};
+use crate::source::{logical_source, single_valued, Source, Then};
 use crate::term_map::parse_template;
 use crate::{vocab, Error, ErrorKind};
 
@@ -47,6 +50,14 @@ pub struct View {
     /// The `#` of each view on a view, numbered only if a reference reads it.
     numbers: Vec<Number>,
     origin: String,
+}
+
+/// The views being translated, outermost first, which a view can't read
+/// again, and the number of joins so far, which names each join's attributes.
+#[derive(Default)]
+struct Walk {
+    views: Vec<String>,
+    joins: usize,
 }
 
 /// The `#` of a view on a view: a Number at position `at` of the operators,
@@ -80,7 +91,7 @@ impl View {
         mapping: &Mapping,
         view: NamedOrBlankNodeRef<'_>,
     ) -> Result<Self, Error> {
-        Self::on(mapping, view, &mut Vec::new())
+        Self::on(mapping, view, &mut Walk::default())
     }
 
     /// The attributes of the iteration index of the view's rows.
@@ -116,15 +127,17 @@ impl View {
         self.place_numbers()?;
         let origin = vec![self.origin.clone()];
         if !pairs.is_empty() {
-            self.source
-                .then
-                .push((Operator::Extend(ExtendOp { pairs }), origin.clone()));
+            self.source.then.push(Then::Operator(
+                Operator::Extend(ExtendOp { pairs }),
+                origin.clone(),
+            ));
         }
         let mut attributes: Vec<String> = queries.values().cloned().collect();
         attributes.extend(self.index.iter().cloned());
-        self.source
-            .then
-            .push((Operator::Project(ProjectOp { attributes }), origin));
+        self.source.then.push(Then::Operator(
+            Operator::Project(ProjectOp { attributes }),
+            origin,
+        ));
         self.source.renamed = self.index;
         Ok((self.source, vec![self.source_origin]))
     }
@@ -132,21 +145,29 @@ impl View {
     fn on(
         mapping: &Mapping,
         view: NamedOrBlankNodeRef<'_>,
-        views: &mut Vec<String>,
+        walk: &mut Walk,
     ) -> Result<Self, Error> {
         let origin = mapping.origin(view);
         let error = |kind, message: &str| {
             Error::new(kind, "view", message.into()).at(origin.clone())
         };
-        if views.contains(&origin) {
+        if walk.views.contains(&origin) {
             return Err(error(
                 ErrorKind::Mapping,
-                "a logical view is on itself, through the views it is on",
+                "a logical view reads itself, through the views it is on or joins",
             ));
         }
-        views.push(origin.clone());
+        walk.views.push(origin.clone());
         mapping
-            .only_known_properties(view, &[vocab::VIEW_ON, vocab::FIELD])
+            .only_known_properties(
+                view,
+                &[
+                    vocab::VIEW_ON,
+                    vocab::FIELD,
+                    vocab::LEFT_JOIN,
+                    vocab::INNER_JOIN,
+                ],
+            )
             .map_err(|message| error(ErrorKind::Unsupported, &message))?;
         let on = mapping.node(view, vocab::VIEW_ON).ok_or_else(|| {
             error(
@@ -156,7 +177,7 @@ impl View {
         })?;
         let (mut this, parent, inner_keys) =
             if mapping.object(on, vocab::VIEW_ON).is_some() {
-                let mut inner = Self::on(mapping, on, views)?;
+                let mut inner = Self::on(mapping, on, walk)?;
                 inner.depth += 1;
                 // The # of a view on a view is the position of the inner
                 // view's row, which is its record's if it has one row each.
@@ -206,7 +227,261 @@ impl View {
             fields: Vec::new(),
         }
         .add(&mut this, view, "", &parent)?;
+        this.joins(mapping, view, walk)?;
+        walk.views.pop();
         Ok(this)
+    }
+
+    /// Joins the rows with those of the parent view of each of the view's
+    /// joins, in the order of the joins' origins. The child maps of all
+    /// joins read the view's own keys, in one Extend before the first Join.
+    fn joins(
+        &mut self,
+        mapping: &Mapping,
+        view: NamedOrBlankNodeRef<'_>,
+        walk: &mut Walk,
+    ) -> Result<(), Error> {
+        let mut joins = Vec::new();
+        for (property, kind) in [
+            (vocab::LEFT_JOIN, JoinKind::LeftOuter),
+            (vocab::INNER_JOIN, JoinKind::Inner),
+        ] {
+            for join in mapping.objects(view, property) {
+                let join = as_node(join).ok_or_else(|| {
+                    Error::new(
+                        ErrorKind::Mapping,
+                        "view",
+                        "a join is a node".into(),
+                    )
+                    .at(self.origin.clone())
+                })?;
+                joins.push((mapping.origin(join), join, kind));
+            }
+        }
+        joins.sort_by(|(a, ..), (b, ..)| a.cmp(b));
+        let mut lefts = Vec::new();
+        let mut prepared = Vec::new();
+        for (origin, join, kind) in joins {
+            let prefix = format!("j{}:", walk.joins);
+            walk.joins += 1;
+            let conditions = conditions(mapping, join, &origin)?;
+            for (i, (child, _)) in conditions.iter().enumerate() {
+                lefts.push(ExtendPair {
+                    attribute: format!("{prefix}child:{i}"),
+                    expression: self.expression(mapping, *child)?,
+                    origin: vec![mapping.origin(*child)],
+                });
+            }
+            prepared.push((origin, join, kind, prefix, conditions));
+        }
+        if !lefts.is_empty() {
+            self.source.then.push(Then::Operator(
+                Operator::Extend(ExtendOp { pairs: lefts }),
+                vec![self.origin.clone()],
+            ));
+        }
+        for (origin, join, kind, prefix, conditions) in prepared {
+            self.join(mapping, join, kind, &prefix, &conditions, origin, walk)?;
+        }
+        Ok(())
+    }
+
+    /// Joins the rows with those of a join's parent view (RML-LV
+    /// `rml:leftJoin`, `rml:innerJoin`): the parent side binds the parent map
+    /// of each join condition and each of the join's fields, a key of this
+    /// view whose index is the rank of the parent row among the row's
+    /// matches (RMLLVTC0006f). Every attribute of the join starts with
+    /// `prefix`, unique among the joins of the views being translated.
+    #[allow(clippy::too_many_arguments)]
+    fn join(
+        &mut self,
+        mapping: &Mapping,
+        join: NamedOrBlankNodeRef<'_>,
+        kind: JoinKind,
+        prefix: &str,
+        conditions: &[(NamedOrBlankNodeRef<'_>, NamedOrBlankNodeRef<'_>)],
+        origin: String,
+        walk: &mut Walk,
+    ) -> Result<(), Error> {
+        let error = |kind, code, message: String| {
+            Error::new(kind, code, message).at(origin.clone())
+        };
+        let parent = mapping
+            .node(join, vocab::PARENT_LOGICAL_VIEW)
+            .filter(|parent| mapping.object(*parent, vocab::VIEW_ON).is_some())
+            .ok_or_else(|| {
+                error(
+                    ErrorKind::Mapping,
+                    "view",
+                    "a join has a logical view as its parent".into(),
+                )
+            })?;
+        let mut parent = View::on(mapping, parent, walk)?;
+        if !self.source.read.access.bounded()
+            || !parent.source.read.access.bounded()
+        {
+            return Err(error(
+                ErrorKind::Unsupported,
+                "unbounded-join",
+                "a view join over a Kafka or WebSocket source: joins of \
+                 streams are deferred"
+                    .into(),
+            ));
+        }
+        let ordinal = format!("{prefix}rank");
+        let mut rights = Vec::new();
+        let mut pairs = Vec::new();
+        for (i, (_, parent_map)) in conditions.iter().enumerate() {
+            let right = format!("{prefix}parent:{i}");
+            rights.push(ExtendPair {
+                attribute: right.clone(),
+                expression: parent.expression(mapping, *parent_map)?,
+                origin: vec![mapping.origin(*parent_map)],
+            });
+            pairs.push(JoinPair {
+                left: format!("{prefix}child:{i}"),
+                right,
+            });
+        }
+        let mut fields = Vec::new();
+        for field in mapping.objects(join, vocab::FIELD) {
+            let field = as_node(field).ok_or_else(|| {
+                error(ErrorKind::Mapping, "field", "a field is a node".into())
+            })?;
+            let name = text(mapping.object(field, vocab::FIELD_NAME))
+                .ok_or_else(|| {
+                    error(
+                        ErrorKind::Mapping,
+                        "field",
+                        "a field has a field name".into(),
+                    )
+                })?;
+            fields.push((name, field));
+        }
+        fields.sort_by(|(a, _), (b, _)| a.cmp(b));
+        for (name, field) in fields {
+            mapping
+                .only_known_properties(
+                    field,
+                    &[
+                        vocab::FIELD_NAME,
+                        vocab::REFERENCE,
+                        vocab::TEMPLATE,
+                        vocab::CONSTANT,
+                    ],
+                )
+                .map_err(|message| {
+                    error(ErrorKind::Unsupported, "field", message)
+                })?;
+            // RMLLVTC0009b, 0009c: a join's field meets a field of the view
+            // or of another join, each of which has an index.
+            if self.keys.contains_key(&format!("{name}.#")) {
+                return Err(error(
+                    ErrorKind::Mapping,
+                    "field-name",
+                    format!("the view already has a field named {name}"),
+                ));
+            }
+            let attribute = format!("{prefix}field:{name}");
+            rights.push(ExtendPair {
+                attribute: attribute.clone(),
+                expression: parent.expression(mapping, field)?,
+                origin: vec![mapping.origin(field)],
+            });
+            self.keys.insert(name.clone(), attribute);
+            self.keys.insert(format!("{name}.#"), ordinal.clone());
+        }
+        // The parent's rows, with the keys of the join and the attributes of
+        // its iteration index, renamed apart from this view's.
+        parent.place_numbers()?;
+        let join_origin = vec![origin.clone()];
+        let mut attributes: Vec<String> =
+            rights.iter().map(|pair| pair.attribute.clone()).collect();
+        attributes.extend(parent.index.iter().cloned());
+        let order: Vec<String> = parent
+            .index
+            .iter()
+            .map(|attribute| format!("{prefix}{attribute}"))
+            .collect();
+        let rename = RenameOp {
+            pairs: parent
+                .index
+                .iter()
+                .zip(&order)
+                .map(|(from, to)| RenamePair {
+                    from: from.clone(),
+                    to: to.clone(),
+                })
+                .collect(),
+        };
+        let then = &mut parent.source.then;
+        if !rights.is_empty() {
+            then.push(Then::Operator(
+                Operator::Extend(ExtendOp { pairs: rights }),
+                join_origin.clone(),
+            ));
+        }
+        then.push(Then::Operator(
+            Operator::Project(ProjectOp { attributes }),
+            join_origin.clone(),
+        ));
+        then.push(Then::Operator(
+            Operator::Rename(rename),
+            join_origin.clone(),
+        ));
+        self.source.then.push(Then::Join {
+            join: JoinOp {
+                kind,
+                pairs,
+                ordinal: Some(ordinal.clone()),
+                order,
+            },
+            right: Box::new(parent.source),
+            right_origin: vec![parent.source_origin],
+            origin: join_origin,
+        });
+        self.index.push(ordinal);
+        self.one_row = false;
+        Ok(())
+    }
+
+    /// The expression of an expression map or field of the view: a
+    /// reference to a key, a template of keys, or a string constant.
+    fn expression(
+        &mut self,
+        mapping: &Mapping,
+        map: NamedOrBlankNodeRef<'_>,
+    ) -> Result<Expression, Error> {
+        let origin = mapping.origin(map);
+        let mut key = |key: &str| {
+            self.key(key).ok_or_else(|| {
+                Error::new(
+                    ErrorKind::Mapping,
+                    "view-key",
+                    format!("the logical view has no key {key}"),
+                )
+                .at(origin.clone())
+            })
+        };
+        if let Some(reference) = string(mapping.object(map, vocab::REFERENCE)) {
+            return Ok(Expression::Reference {
+                attribute: key(&reference)?,
+            });
+        }
+        let pieces = pieces(mapping, map, key)?.ok_or_else(|| {
+            Error::new(
+                ErrorKind::Unsupported,
+                "view",
+                "an expression map other than a reference, a template or a \
+                 string constant is not translated yet"
+                    .into(),
+            )
+            .at(origin.clone())
+        })?;
+        Ok(Expression::Template {
+            pieces,
+            encoding: Encoding::None,
+        })
     }
 
     /// The attribute of a key, which numbers the `#` it may be.
@@ -241,7 +516,10 @@ impl View {
             }
             self.source.then.insert(
                 number.at,
-                (Operator::Number(number.op), vec![number.origin]),
+                Then::Operator(
+                    Operator::Number(number.op),
+                    vec![number.origin],
+                ),
             );
         }
         Ok(())
@@ -252,12 +530,92 @@ impl View {
     fn iterate(&mut self, binder: Option<usize>) -> &mut IterateOp {
         match binder {
             None => &mut self.source.iterate,
-            Some(at) => match &mut self.source.then[at].0 {
-                Operator::Iterate(iterate) => iterate,
+            Some(at) => match &mut self.source.then[at] {
+                Then::Operator(Operator::Iterate(iterate), _) => iterate,
                 _ => unreachable!("a binder is an Iterate"),
             },
         }
     }
+}
+
+/// The child and parent map of each join condition of a view join, in the
+/// order of the conditions' origins.
+fn conditions<'m>(
+    mapping: &'m Mapping,
+    join: NamedOrBlankNodeRef<'m>,
+    origin: &str,
+) -> Result<Vec<(NamedOrBlankNodeRef<'m>, NamedOrBlankNodeRef<'m>)>, Error> {
+    let error = |kind, message: String| {
+        Error::new(kind, "view", message).at(origin.into())
+    };
+    mapping
+        .only_known_properties(
+            join,
+            &[
+                vocab::PARENT_LOGICAL_VIEW,
+                vocab::JOIN_CONDITION,
+                vocab::FIELD,
+            ],
+        )
+        .map_err(|message| error(ErrorKind::Unsupported, message))?;
+    let mut conditions = Vec::new();
+    for condition in mapping.objects(join, vocab::JOIN_CONDITION) {
+        let condition = as_node(condition).ok_or_else(|| {
+            error(ErrorKind::Mapping, "a join condition is a node".into())
+        })?;
+        mapping
+            .only_known_properties(
+                condition,
+                &[vocab::CHILD_MAP, vocab::PARENT_MAP],
+            )
+            .map_err(|message| error(ErrorKind::Unsupported, message))?;
+        let map = |property| {
+            mapping.node(condition, property).ok_or_else(|| {
+                error(
+                    ErrorKind::Mapping,
+                    format!("a join condition has a {property}"),
+                )
+            })
+        };
+        conditions.push((
+            mapping.origin(condition),
+            map(vocab::CHILD_MAP)?,
+            map(vocab::PARENT_MAP)?,
+        ));
+    }
+    conditions.sort_by(|(a, ..), (b, ..)| a.cmp(b));
+    Ok(conditions
+        .into_iter()
+        .map(|(_, child, parent)| (child, parent))
+        .collect())
+}
+
+/// The pieces of the template or string constant of `map`, each query of a
+/// template resolved to an attribute; none for another map.
+fn pieces(
+    mapping: &Mapping,
+    map: NamedOrBlankNodeRef<'_>,
+    mut resolve: impl FnMut(&str) -> Result<String, Error>,
+) -> Result<Option<Vec<Piece>>, Error> {
+    if let Some(template) = string(mapping.object(map, vocab::TEMPLATE)) {
+        let mut pieces = Vec::new();
+        for piece in parse_template(&template).map_err(|message| {
+            Error::new(ErrorKind::Mapping, "invalid-template", message)
+                .at(mapping.origin(map))
+        })? {
+            pieces.push(match piece {
+                Piece::Attribute(query) => Piece::Attribute(resolve(&query)?),
+                text => text,
+            });
+        }
+        return Ok(Some(pieces));
+    }
+    Ok(match mapping.object(map, vocab::CONSTANT) {
+        Some(TermRef::Literal(literal)) if literal.language().is_none() => {
+            Some(vec![Piece::Text(literal.value().into())])
+        }
+        _ => None,
+    })
 }
 
 /// Whether the results of a query language's queries have nodes to query.
@@ -449,39 +807,21 @@ impl<'m> Fields<'m> {
             }
         } else if expression_field {
             let mut single = true;
-            let pieces = match (template, constant) {
-                (Some(template), _) => {
-                    let mut pieces = Vec::new();
-                    for piece in parse_template(&template)
-                        .map_err(|message| error(ErrorKind::Mapping, message))?
-                    {
-                        pieces.push(match piece {
-                            Piece::Attribute(query) => {
-                                let (attribute, one) =
-                                    self.value(view, &query, parent, &origin)?;
-                                single &= one;
-                                Piece::Attribute(attribute)
-                            }
-                            text => text,
-                        });
-                    }
-                    pieces
-                }
-                (None, Some(TermRef::Literal(literal)))
-                    if literal.language().is_none() =>
-                {
-                    vec![Piece::Text(literal.value().into())]
-                }
-                _ => {
-                    return Err(error(
-                        ErrorKind::Unsupported,
-                        "a constant-valued field other than a string is not \
-                         translated yet"
-                            .into(),
-                    ))
-                }
-            };
-            view.source.then.push((
+            let pieces = pieces(mapping, field, |query| {
+                let (attribute, one) =
+                    self.value(view, query, parent, &origin)?;
+                single &= one;
+                Ok(attribute)
+            })?
+            .ok_or_else(|| {
+                error(
+                    ErrorKind::Unsupported,
+                    "a constant-valued field other than a string is not \
+                     translated yet"
+                        .into(),
+                )
+            })?;
+            view.source.then.push(Then::Operator(
                 Operator::Extend(ExtendOp {
                     pairs: vec![ExtendPair {
                         attribute: attribute.clone(),
@@ -521,9 +861,10 @@ impl<'m> Fields<'m> {
             (language, iterate.parse || has_nodes(language), false)
         };
         view.one_row &= single;
-        view.source
-            .then
-            .push((Operator::Iterate(Box::new(iterate)), vec![origin]));
+        view.source.then.push(Then::Operator(
+            Operator::Iterate(Box::new(iterate)),
+            vec![origin],
+        ));
         let binder = view.source.then.len() - 1;
         if expression_field {
             view.keys.insert(path.into(), attribute.clone());

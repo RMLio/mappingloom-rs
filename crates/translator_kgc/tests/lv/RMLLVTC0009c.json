@@ -1,9 +1,9 @@
 {
   "errors": [
     {
-      "code": "view",
-      "kind": "Unsupported",
-      "message": "the property <http://w3id.org/rml/leftJoin> is not translated yet"
+      "code": "field-name",
+      "kind": "Mapping",
+      "message": "the view already has a field named item"
     }
   ]
 }

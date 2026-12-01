@@ -182,7 +182,7 @@ underlying messages, outermost first). The kinds and their codes:
 | syntax | `invalid-shexml` | the mapping is not valid ShExML |
 | mapping | `invalid-mapping` | a legacy translator rejected the mapping; its messages are the causes |
 | mapping | `subject-maps`, `predicate-object-map`, `expressions`, `invalid-template`, `invalid-constant`, `constant-blank-node`, `invalid-term-type`, `no-expression`, `invalid-reference`, `datatype-and-language`, `datatype-or-language-without-literal`, `reference-without-logical-source`, `logical-target`, `source`, `target`, `function`, `condition`, `view`, `view-key`, `field`, `field-name`, `field-cycle` | the canonical translator rejected the mapping; the record's `origin` is the term map, triples map, logical view or field |
-| unsupported | `feature`, `source`, `target`, `function`, `view`, `field`, `unbounded-index` | the canonical translator doesn't translate a gather map, star map, view join, MQTT source, target other than a file path, or non-constant function, parameter or return map yet |
+| unsupported | `feature`, `source`, `target`, `function`, `view`, `field`, `unbounded-index`, `unbounded-join` | the canonical translator doesn't translate a gather map, star map, MQTT source, target other than a file path, non-constant function, parameter or return map, or, over a Kafka or WebSocket source, the `#` of a view on a view or a view join yet |
 | unsupported | `unsupported-language` | the language has no translator yet (`r2rml`) |
 | internal | `panic` | the translator panicked |
 | internal | `normalizer` | the normalizer failed on a valid Turtle document |
@@ -352,6 +352,14 @@ and a Project keeps these and the iteration index, `#` and the index of every fi
 which the fresh blank nodes of the triples map take as their index.
 A reference to anything else, such as an iterable field or `<it>`, is a *mapping* error (`view-key`),
 as are a cycle through `rml:viewOn` or through fields, and two fields of one parent with one name.
+A view join (`rml:leftJoin`, `rml:innerJoin`) is a Join of the view's rows, its Left input, with its parent view's rows, its Right input:
+an Extend binds each join condition's child map (`j<n>:child:<i>`), for all joins of the view before the first, so a child map reads the view's own fields,
+an Extend on the Right side its parent map (`j<n>:parent:<i>`) and each of the join's fields (`j<n>:field:<name>`), which it keeps with the parent's iteration index,
+renamed with the join's prefix `j<n>:`; `n` numbers the joins of all views that one view reads, so their attributes never meet.
+A left join is a `LeftOuter` Join; the Join ranks each row's matches by the parent's iteration index (`j<n>:rank`),
+which is the index of the join's fields (RMLLVTC0006f) and part of the view's iteration index.
+A join's field with the name of a field of the view or of another join is a *mapping* error (RMLLVTC0009b, 0009c), as is a cycle through `rml:viewOn` and joins (RMLLVTC0008b, 0008c);
+a view join over a Kafka or WebSocket source is *unsupported* (`unbounded-join`).
 Every logical view is checked, also one that no triples map reads (RMLLVTC0008d).
 A triples map without predicate-object map is checked with its source, so its view's errors are reported too.
 

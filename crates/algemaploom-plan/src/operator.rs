@@ -249,6 +249,14 @@ pub struct NumberOp {
 pub struct JoinOp {
     pub kind: JoinKind,
     pub pairs: Vec<JoinPair>,
+    /// The attribute of the zero-based rank of t′ among t's matches,
+    /// which are ordered by the Right attributes `order` as a Number orders them;
+    /// absent for none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ordinal: Option<String>,
+    /// The Right attributes that order a Left tuple's matches for `ordinal`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub order: Vec<String>,
 }
 
 /// What a Join gives for its matches.
@@ -256,6 +264,8 @@ pub struct JoinOp {
 pub enum JoinKind {
     /// The union t ∪ t′ of every matching tuple pair.
     Inner,
+    /// The inner result, and each Left tuple without match, with the Right attributes absent.
+    LeftOuter,
 }
 
 /// A Left and a Right attribute whose values a Join compares.

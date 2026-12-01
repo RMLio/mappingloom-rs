@@ -2,8 +2,8 @@
   "errors": [
     {
       "code": "view",
-      "kind": "Unsupported",
-      "message": "the property <http://w3id.org/rml/leftJoin> is not translated yet"
+      "kind": "Mapping",
+      "message": "a logical view reads itself, through the views it is on or joins"
     }
   ]
 }
