@@ -268,7 +268,7 @@ their datatype and language maps included,
 or else to the default Target, which has no description.
 A join's triple goes to the targets of the child's term maps only,
 since the parent's subject map routes the parent's own triples (RML-IO, overriding targets).
-Equal logical targets, by value, share one Target, and two different ones on the same file are a *mapping* error, since each would overwrite the other.
+A Target's path drops `.` segments, empty segments and the `..` that cancel a segment, so two spellings of one file are one path. Equal logical targets, by value, share one Target, and two different ones on the same file are a *mapping* error, since each would overwrite the other.
 A Target's description is its file path and root, its encoding and compression,
 which RML-IO puts on the `rml:Target`,
 and its serialization, a W3C format IRI, N-Quads by default.
@@ -299,7 +299,7 @@ so a referencing object map whose child or parent reads Kafka or a WebSocket is 
 A term map is an expression (Algorithm 3):
 a constant is the complete term,
 a template keeps its pieces and the encoding of its term type (IRI-safe for IRI, URI-safe for URI, none otherwise),
-a term map with term type BlankNode and no expression is a fresh blank node keyed by the term map's origin,
+a term map with term type BlankNode and no expression is a fresh blank node keyed by the origins of its triples map and of the term map, so two triples maps that share the term map have their own nodes, and the copies of one share them,
 and the term type wraps the rest:
 `Iri` or `Uri` with the triples map's base IRI, `BlankNode`, or `Literal` with its datatype or language map.
 A function-valued term map is a `Function` call of its constant function, return and parameters (RML-FNML), each map given once,
@@ -321,8 +321,8 @@ Its head is the gather map's own expression in its term type, a named collection
 `term-types` gives it IRI, also for a reference, since a head is a collection node;
 a gather map without expression has term type BlankNode and no head,
 and the executor gives each gather value a fresh blank node,
-from the gather map's origin (its `key`), the iteration index and the value's position,
-so the copies of a split triples map give one head.
+from the origins of its triples map and of the gather map (its `key`), the iteration index and the value's position,
+so the copies of a split triples map give one head, and two triples maps that share the gather map give their own.
 A literal head is a *mapping* error.
 Its members, in the order of the `rml:gather` list, read as object maps: Literal for a reference, a function or a datatype or language map, IRI otherwise.
 A member may be a gather map, whose values are its heads,

@@ -80,7 +80,7 @@
                 "index": [
                   "#"
                 ],
-                "key": "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n4",
+                "key": "http://example.com/base#TM https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n4",
                 "kind": "List",
                 "members": [
                   {

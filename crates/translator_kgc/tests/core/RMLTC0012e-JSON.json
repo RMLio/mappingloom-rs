@@ -100,7 +100,7 @@
                 "index": [
                   "#"
                 ],
-                "key": "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n4",
+                "key": "http://example.org/triplesMapPerson https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n4",
                 "type": "FreshBlankNode"
               },
               "origin": [
@@ -231,7 +231,7 @@
                 "index": [
                   "#"
                 ],
-                "key": "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n4",
+                "key": "http://example.org/triplesMapPerson https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n4",
                 "type": "FreshBlankNode"
               },
               "origin": [

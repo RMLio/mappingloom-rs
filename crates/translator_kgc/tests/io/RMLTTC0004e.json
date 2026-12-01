@@ -202,7 +202,7 @@
       "operator": {
         "config": {
           "access": {
-            "path": "./dump1.rdfjson",
+            "path": "dump1.rdfjson",
             "root": "CurrentWorkingDirectory",
             "type": "File"
           },

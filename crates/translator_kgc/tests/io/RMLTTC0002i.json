@@ -220,7 +220,7 @@
       "operator": {
         "config": {
           "access": {
-            "path": "./dump1.nq",
+            "path": "dump1.nq",
             "root": "CurrentWorkingDirectory",
             "type": "File"
           },
@@ -387,7 +387,7 @@
       "operator": {
         "config": {
           "access": {
-            "path": "./dump2.nq",
+            "path": "dump2.nq",
             "root": "CurrentWorkingDirectory",
             "type": "File"
           },

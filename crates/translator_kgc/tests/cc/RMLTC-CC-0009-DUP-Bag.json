@@ -121,7 +121,7 @@
                 "index": [
                   "#"
                 ],
-                "key": "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n3",
+                "key": "http://example.com/base#TM https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n3",
                 "kind": "Bag",
                 "members": [
                   {

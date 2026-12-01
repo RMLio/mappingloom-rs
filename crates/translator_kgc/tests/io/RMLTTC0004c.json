@@ -202,7 +202,7 @@
       "operator": {
         "config": {
           "access": {
-            "path": "./dump1.nt",
+            "path": "dump1.nt",
             "root": "CurrentWorkingDirectory",
             "type": "File"
           },

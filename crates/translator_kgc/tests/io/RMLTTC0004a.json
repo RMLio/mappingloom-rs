@@ -202,7 +202,7 @@
       "operator": {
         "config": {
           "access": {
-            "path": "./dump1.jsonld",
+            "path": "dump1.jsonld",
             "root": "CurrentWorkingDirectory",
             "type": "File"
           },

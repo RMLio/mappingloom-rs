@@ -42,6 +42,11 @@ pub enum Role {
 /// join another source. Every attribute starts with `prefix`, so that the
 /// parent side of a join has attributes of its own.
 pub struct Context {
+    /// The origin of the triples map whose term maps the context reads,
+    /// which with a term map's origin identifies its fresh blank nodes and
+    /// unnamed heads: each triples map has its own, also where two share a
+    /// term map.
+    pub triples_map: String,
     pub base_iri: Option<String>,
     pub prefix: &'static str,
     /// Each query with its attribute.
@@ -66,9 +71,16 @@ pub struct NestMember {
 }
 
 impl Context {
-    pub fn new(base_iri: Option<String>, prefix: &'static str) -> Self {
+    /// The context of the term maps of `triples_map`, whose attributes take
+    /// `prefix`.
+    pub fn new(
+        mapping: &Mapping,
+        triples_map: NamedOrBlankNodeRef<'_>,
+        prefix: &'static str,
+    ) -> Self {
         Self {
-            base_iri,
+            triples_map: mapping.origin(triples_map),
+            base_iri: base_iri(mapping, triples_map),
             prefix,
             queries: BTreeMap::new(),
             targets: Vec::new(),
@@ -279,11 +291,17 @@ fn value(
         }
         Some(value) => value,
         None if term_type == Some(vocab::BLANK_NODE) => {
-            let key = parent
-                .and_then(|parent| mapping.node(parent, vocab::SUBJECT_MAP))
-                .unwrap_or(map);
+            let key = match parent {
+                Some(parent) => fresh_key(
+                    &mapping.origin(parent),
+                    &mapping.origin(
+                        mapping.node(parent, vocab::SUBJECT_MAP).unwrap_or(map),
+                    ),
+                ),
+                None => fresh_key(&context.triples_map, &mapping.origin(map)),
+            };
             return Ok(Expression::FreshBlankNode {
-                key: mapping.origin(key),
+                key,
                 index: context.index.clone(),
             });
         }
@@ -510,10 +528,16 @@ fn gather(
         strategy,
         allow_empty,
         head,
-        key: mapping.origin(map),
+        key: fresh_key(&context.triples_map, &mapping.origin(map)),
         index: context.index.clone(),
         members: expressions,
     })
+}
+
+/// The key of the fresh blank nodes or unnamed heads of the term map with
+/// origin `map` in the triples map with origin `triples_map`.
+fn fresh_key(triples_map: &str, map: &str) -> String {
+    format!("{triples_map} {map}")
 }
 
 /// The members of a gather map: the nodes of its RDF list, which is not

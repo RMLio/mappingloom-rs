@@ -202,7 +202,7 @@
       "operator": {
         "config": {
           "access": {
-            "path": "./dump1.ttl",
+            "path": "dump1.ttl",
             "root": "CurrentWorkingDirectory",
             "type": "File"
           },

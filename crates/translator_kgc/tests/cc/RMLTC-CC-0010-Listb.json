@@ -141,7 +141,7 @@
                 "index": [
                   "#"
                 ],
-                "key": "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n6",
+                "key": "http://example.com/base#TM https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n6",
                 "kind": "List",
                 "members": [
                   {

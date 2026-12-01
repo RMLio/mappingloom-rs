@@ -93,7 +93,7 @@ fn describe(
         default: false,
         description: Some(TargetDescription {
             access: TargetAccess::File {
-                path,
+                path: normal_path(&path),
                 root: root(mapping, description)?,
             },
             serialization: serialization.as_str().into(),
@@ -101,4 +101,40 @@ fn describe(
             compression: compression(mapping, description)?,
         }),
     })
+}
+
+/// A path without `.` segments, empty segments or a `..` that a segment
+/// before it cancels, so that two spellings of one file are one path; a
+/// leading `/` and the `..` that climb above the start are kept.
+fn normal_path(path: &str) -> String {
+    let mut segments: Vec<&str> = Vec::new();
+    for segment in path.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." if segments.last().is_some_and(|last| *last != "..") => {
+                segments.pop();
+            }
+            _ => segments.push(segment),
+        }
+    }
+    let joined = segments.join("/");
+    if path.starts_with('/') {
+        format!("/{joined}")
+    } else {
+        joined
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normal_path;
+
+    #[test]
+    fn one_file_has_one_path() {
+        assert_eq!(normal_path("./dump.nq"), "dump.nq");
+        assert_eq!(normal_path("out/../dump.nq"), "dump.nq");
+        assert_eq!(normal_path("out//dump.nq"), "out/dump.nq");
+        assert_eq!(normal_path("../dump.nq"), "../dump.nq");
+        assert_eq!(normal_path("/tmp/./dump.nq"), "/tmp/dump.nq");
+    }
 }

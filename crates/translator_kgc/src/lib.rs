@@ -21,7 +21,6 @@ mod view;
 mod vocab;
 
 use std::fmt::Display;
-use std::path::{Component, Path, PathBuf};
 
 use algemaploom_plan::{
     Operator, Plan, Root, TargetAccess, TargetDescription, TargetOp,
@@ -170,9 +169,10 @@ pub fn translate(
 }
 
 /// An error for each file that two logical targets with different
-/// descriptions write, since each would overwrite the other's output.
+/// descriptions write, since each would overwrite the other's output; a
+/// Target's path is normalized, so one file has one spelling.
 fn same_file_targets(branches: &[triples_map::Branch]) -> Vec<Error> {
-    let mut files: Vec<(Root, PathBuf, &TargetOp)> = Vec::new();
+    let mut files: Vec<(Root, &str, &TargetOp)> = Vec::new();
     let mut errors = Vec::new();
     for target in branches.iter().flat_map(|branch| &branch.targets) {
         let Some(TargetDescription {
@@ -182,11 +182,7 @@ fn same_file_targets(branches: &[triples_map::Branch]) -> Vec<Error> {
         else {
             continue;
         };
-        let file: PathBuf = Path::new(path)
-            .components()
-            .filter(|component| *component != Component::CurDir)
-            .collect();
-        match files.iter().find(|(r, f, _)| r == root && *f == file) {
+        match files.iter().find(|(r, f, _)| r == root && *f == path) {
             Some((_, _, other)) if *other != target => errors.push(Error::new(
                 ErrorKind::Mapping,
                 "target",
@@ -196,7 +192,7 @@ fn same_file_targets(branches: &[triples_map::Branch]) -> Vec<Error> {
                 ),
             )),
             Some(_) => {}
-            None => files.push((*root, file, target)),
+            None => files.push((*root, path, target)),
         }
     }
     errors

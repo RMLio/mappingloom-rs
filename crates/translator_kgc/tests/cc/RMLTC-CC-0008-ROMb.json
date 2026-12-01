@@ -133,7 +133,7 @@
                 "index": [
                   "#"
                 ],
-                "key": "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n1",
+                "key": "http://example.com/base/TriplesMap1 https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n1",
                 "kind": "List",
                 "members": [
                   {

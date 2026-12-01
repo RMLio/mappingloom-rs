@@ -9,7 +9,7 @@ use oxigraph::model::NamedOrBlankNodeRef;
 
 use crate::mapping::{as_node, Mapping};
 use crate::source::{Logical, Source, Then};
-use crate::term_map::{base_iri, check_parent, expression, Context, Role};
+use crate::term_map::{check_parent, expression, Context, Role};
 use crate::{vocab, Error, ErrorKind};
 
 /// The prefix of the attributes of a join's parent side.
@@ -168,7 +168,7 @@ fn context<'a>(
     prefix: &'static str,
 ) -> (Context, Result<Logical<'a>, Error>) {
     let logical = Logical::new(mapping, triples_map);
-    let mut context = Context::new(base_iri(mapping, triples_map), prefix);
+    let mut context = Context::new(mapping, triples_map, prefix);
     if let Ok(Logical::View(view)) = &logical {
         context.index = view
             .index()
@@ -206,7 +206,7 @@ pub fn check_subject_map(
     triples_map: NamedOrBlankNodeRef<'_>,
 ) -> Result<(), Error> {
     let map = subject_map(mapping, triples_map)?;
-    let mut context = Context::new(base_iri(mapping, triples_map), "");
+    let mut context = Context::new(mapping, triples_map, "");
     expression(mapping, map, Role::Subject, &mut context)?;
     for graph_map in graph_maps(mapping, map)? {
         expression(mapping, graph_map, Role::Graph, &mut context)?;
