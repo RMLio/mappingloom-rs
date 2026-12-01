@@ -74,6 +74,50 @@ pub enum Expression {
         condition: Box<Expression>,
         value: Box<Expression>,
     },
+    /// The gather values of a gather map (RML-CC): each a head term, a kind and
+    /// an ordered list of member terms, which the Target writes as a collection
+    /// or container in the graph of each quad that holds it.
+    /// With `append`, one gather value per head whose members are the
+    /// concatenation of the members' lists, in declaration order, duplicates
+    /// kept; with `cartesianProduct`, one per head and combination, with one
+    /// value of each member. Without members, a gather value only if
+    /// `allow_empty`: a list's head is then `rdf:nil`, a container's has its
+    /// type only. A member may be a Gather, whose values are its heads.
+    Gather {
+        kind: CollectionKind,
+        strategy: Strategy,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        allow_empty: bool,
+        /// The head of a named collection: one gather value per term, and
+        /// within one Target and graph the gather values with one head form
+        /// one collection, their members in the order of `index`, then of
+        /// their position in the tuple's gather values.
+        /// Absent for unnamed collections, whose head is a fresh blank node
+        /// per gather value, identified by `key`, the values of `index` and
+        /// the gather value's position in the tuple's gather values.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        head: Option<Box<Expression>>,
+        key: String,
+        /// The attributes of the tuple's iteration index, `#` first.
+        index: Vec<String>,
+        members: Vec<Expression>,
+    },
+}
+
+/// The kind of a gather value: an RDF collection or one of the containers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+pub enum CollectionKind {
+    List,
+    Bag,
+    Seq,
+    Alt,
+}
+
+/// How a Gather combines the values of its members.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+pub enum Strategy {
+    Append,
+    CartesianProduct,
 }
 
 /// A parameter of a function, by its IRI, and the expression of its values.
@@ -106,7 +150,9 @@ pub enum Encoding {
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum Term {
-    Iri { iri: String },
+    Iri {
+        iri: String,
+    },
     /// A literal with its lexical form and a datatype IRI or a language tag;
     /// with neither, an `xsd:string`.
     Literal {

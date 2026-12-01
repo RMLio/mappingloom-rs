@@ -48,6 +48,16 @@ impl Mapping {
             .collect()
     }
 
+    /// Whether `5-split-triples-maps` made copies of `triples_map`, each
+    /// with one of its predicate-object maps.
+    pub fn has_copies(&self, triples_map: NamedOrBlankNodeRef<'_>) -> bool {
+        self.graph
+            .subjects_for_predicate_object(vocab::NF_ORIGIN, triples_map)
+            .any(|copy| {
+                self.object(copy, vocab::PREDICATE_OBJECT_MAP).is_some()
+            })
+    }
+
     /// The objects of `subject` for `predicate`.
     pub fn objects<'a>(
         &'a self,

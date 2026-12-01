@@ -1,0 +1,390 @@
+{
+  "edges": [
+    {
+      "from": "Read_1",
+      "to": "Iterate_2"
+    },
+    {
+      "from": "Iterate_2",
+      "to": "Extend_3"
+    },
+    {
+      "from": "Read_4",
+      "to": "Iterate_5"
+    },
+    {
+      "from": "Iterate_5",
+      "to": "Rename_6"
+    },
+    {
+      "from": "Rename_6",
+      "to": "Extend_7"
+    },
+    {
+      "from": "Extend_3",
+      "role": "Left",
+      "to": "Join_8"
+    },
+    {
+      "from": "Extend_7",
+      "role": "Right",
+      "to": "Join_8"
+    },
+    {
+      "from": "Join_8",
+      "to": "Extend_9"
+    },
+    {
+      "from": "Extend_9",
+      "to": "Project_10"
+    },
+    {
+      "from": "Project_10",
+      "to": "Serializer_11"
+    },
+    {
+      "from": "Serializer_11",
+      "to": "Target_0"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "Target_0",
+      "operator": {
+        "config": {
+          "default": true
+        },
+        "type": "Target"
+      }
+    },
+    {
+      "id": "Read_1",
+      "operator": {
+        "config": {
+          "access": {
+            "path": "student.csv",
+            "root": "MappingDirectory",
+            "type": "File"
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n4"
+      ]
+    },
+    {
+      "id": "Iterate_2",
+      "operator": {
+        "config": {
+          "fields": [
+            {
+              "attribute": "q:ID",
+              "reference": "ID",
+              "single_valued": true
+            },
+            {
+              "attribute": "q:Name",
+              "reference": "Name",
+              "single_valued": true
+            },
+            {
+              "attribute": "q:Sport",
+              "reference": "Sport",
+              "single_valued": true
+            }
+          ],
+          "input": "document",
+          "ordinal": "#",
+          "query_language": "http://w3id.org/rml/CSV"
+        },
+        "type": "Iterate"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n4"
+      ]
+    },
+    {
+      "id": "Extend_3",
+      "operator": {
+        "config": {
+          "pairs": [
+            {
+              "attribute": "nest:0:key:0",
+              "expression": {
+                "attribute": "q:Sport",
+                "type": "Reference"
+              },
+              "origin": [
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n6"
+              ]
+            }
+          ]
+        },
+        "type": "Extend"
+      }
+    },
+    {
+      "id": "Read_4",
+      "operator": {
+        "config": {
+          "access": {
+            "path": "student.csv",
+            "root": "MappingDirectory",
+            "type": "File"
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n4"
+      ]
+    },
+    {
+      "id": "Iterate_5",
+      "operator": {
+        "config": {
+          "fields": [
+            {
+              "attribute": "parent:q:ID",
+              "reference": "ID",
+              "single_valued": true
+            },
+            {
+              "attribute": "parent:q:Name",
+              "reference": "Name",
+              "single_valued": true
+            },
+            {
+              "attribute": "parent:q:Sport",
+              "reference": "Sport",
+              "single_valued": true
+            }
+          ],
+          "input": "document",
+          "ordinal": "#",
+          "query_language": "http://w3id.org/rml/CSV"
+        },
+        "type": "Iterate"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n4"
+      ]
+    },
+    {
+      "id": "Rename_6",
+      "operator": {
+        "config": {
+          "pairs": [
+            {
+              "from": "#",
+              "to": "parent:#"
+            },
+            {
+              "from": "document",
+              "to": "parent:document"
+            }
+          ]
+        },
+        "type": "Rename"
+      }
+    },
+    {
+      "id": "Extend_7",
+      "operator": {
+        "config": {
+          "pairs": [
+            {
+              "attribute": "parent:key:0",
+              "expression": {
+                "attribute": "parent:q:Sport",
+                "type": "Reference"
+              },
+              "origin": [
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n6"
+              ]
+            },
+            {
+              "attribute": "parent:subject",
+              "expression": {
+                "base": "http://example.com/base/",
+                "inner": {
+                  "encoding": "IriSafe",
+                  "pieces": [
+                    {
+                      "text": "http://example.com/Student/"
+                    },
+                    {
+                      "attribute": "parent:q:ID"
+                    },
+                    {
+                      "text": "/"
+                    },
+                    {
+                      "attribute": "parent:q:Name"
+                    }
+                  ],
+                  "type": "Template"
+                },
+                "type": "Iri"
+              },
+              "origin": [
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n3",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n7"
+              ]
+            }
+          ]
+        },
+        "type": "Extend"
+      }
+    },
+    {
+      "id": "Join_8",
+      "operator": {
+        "config": {
+          "kind": "Nest",
+          "nest": {
+            "from": "parent:subject",
+            "into": "nest:0"
+          },
+          "order": [
+            "parent:#"
+          ],
+          "pairs": [
+            {
+              "left": "nest:0:key:0",
+              "right": "parent:key:0"
+            }
+          ]
+        },
+        "type": "Join"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n3"
+      ]
+    },
+    {
+      "id": "Extend_9",
+      "operator": {
+        "config": {
+          "pairs": [
+            {
+              "attribute": "subject",
+              "expression": {
+                "base": "http://example.com/base/",
+                "inner": {
+                  "encoding": "IriSafe",
+                  "pieces": [
+                    {
+                      "text": "http://example.com/Student/"
+                    },
+                    {
+                      "attribute": "q:ID"
+                    },
+                    {
+                      "text": "/"
+                    },
+                    {
+                      "attribute": "q:Name"
+                    }
+                  ],
+                  "type": "Template"
+                },
+                "type": "Iri"
+              },
+              "origin": [
+                "http://example.com/base/TriplesMap1",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n7"
+              ]
+            },
+            {
+              "attribute": "predicate",
+              "expression": {
+                "term": {
+                  "iri": "http://example.com/sameSportAs"
+                },
+                "type": "Constant"
+              },
+              "origin": [
+                "http://example.com/base/TriplesMap1",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n2"
+              ]
+            },
+            {
+              "attribute": "object",
+              "expression": {
+                "head": {
+                  "inner": {
+                    "attribute": "q:ID",
+                    "type": "Reference"
+                  },
+                  "type": "BlankNode"
+                },
+                "index": [
+                  "#"
+                ],
+                "key": "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n1",
+                "kind": "List",
+                "members": [
+                  {
+                    "attribute": "nest:0",
+                    "type": "Reference"
+                  }
+                ],
+                "strategy": "Append",
+                "type": "Gather"
+              },
+              "origin": [
+                "http://example.com/base/TriplesMap1",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n2",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n1"
+              ]
+            }
+          ]
+        },
+        "type": "Extend"
+      }
+    },
+    {
+      "id": "Project_10",
+      "operator": {
+        "config": {
+          "attributes": [
+            "subject",
+            "predicate",
+            "object"
+          ]
+        },
+        "type": "Project"
+      }
+    },
+    {
+      "id": "Serializer_11",
+      "operator": {
+        "config": {
+          "patterns": [
+            {
+              "object": {
+                "attribute": "object"
+              },
+              "origin": [
+                "http://example.com/base/TriplesMap1",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n2"
+              ],
+              "predicate": {
+                "attribute": "predicate"
+              },
+              "subject": {
+                "attribute": "subject"
+              }
+            }
+          ]
+        },
+        "type": "Serializer"
+      },
+      "origin": [
+        "http://example.com/base/TriplesMap1"
+      ]
+    }
+  ]
+}

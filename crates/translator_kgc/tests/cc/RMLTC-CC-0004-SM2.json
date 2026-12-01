@@ -1,0 +1,9 @@
+{
+  "errors": [
+    {
+      "code": "feature",
+      "kind": "Unsupported",
+      "message": "a gather map as the subject map of a triples map without predicate-object maps is not translated"
+    }
+  ]
+}

@@ -9,10 +9,12 @@ mod expression;
 mod operator;
 mod plan;
 
-pub use expression::{Encoding, Expression, Parameter, Piece, Term};
+pub use expression::{
+    CollectionKind, Encoding, Expression, Parameter, Piece, Strategy, Term,
+};
 pub use operator::{
     Access, Compression, Dialect, ExtendOp, ExtendPair, Field, IterateOp,
-    JoinKind, JoinOp, JoinPair, Namespace, NumberOp, Operator, Position,
+    JoinKind, JoinOp, JoinPair, Namespace, Nest, NumberOp, Operator, Position,
     ProjectOp, QuadPattern, ReadOp, RenameOp, RenamePair, Root, SerializerOp,
     TargetAccess, TargetDescription, TargetOp, DOCUMENT,
 };

@@ -1,0 +1,208 @@
+{
+  "edges": [
+    {
+      "from": "Read_1",
+      "to": "Iterate_2"
+    },
+    {
+      "from": "Iterate_2",
+      "to": "Extend_3"
+    },
+    {
+      "from": "Extend_3",
+      "to": "Project_4"
+    },
+    {
+      "from": "Project_4",
+      "to": "Serializer_5"
+    },
+    {
+      "from": "Serializer_5",
+      "to": "Target_0"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "Target_0",
+      "operator": {
+        "config": {
+          "default": true
+        },
+        "type": "Target"
+      }
+    },
+    {
+      "id": "Read_1",
+      "operator": {
+        "config": {
+          "access": {
+            "path": "data.json",
+            "root": "MappingDirectory",
+            "type": "File"
+          }
+        },
+        "type": "Read"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n0"
+      ]
+    },
+    {
+      "id": "Iterate_2",
+      "operator": {
+        "config": {
+          "fields": [
+            {
+              "attribute": "q:$.id",
+              "reference": "$.id",
+              "single_valued": true
+            },
+            {
+              "attribute": "q:$.values.*",
+              "reference": "$.values.*",
+              "single_valued": false
+            }
+          ],
+          "input": "document",
+          "iterator": "$.*",
+          "ordinal": "#",
+          "query_language": "http://w3id.org/rml/JSONPath"
+        },
+        "type": "Iterate"
+      },
+      "origin": [
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n0"
+      ]
+    },
+    {
+      "id": "Extend_3",
+      "operator": {
+        "config": {
+          "pairs": [
+            {
+              "attribute": "subject",
+              "expression": {
+                "base": "http://example.com/base/",
+                "inner": {
+                  "encoding": "IriSafe",
+                  "pieces": [
+                    {
+                      "text": "e/"
+                    },
+                    {
+                      "attribute": "q:$.id"
+                    }
+                  ],
+                  "type": "Template"
+                },
+                "type": "Iri"
+              },
+              "origin": [
+                "http://example.com/base#TM",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n2"
+              ]
+            },
+            {
+              "attribute": "predicate",
+              "expression": {
+                "term": {
+                  "iri": "http://example.com/ns#with"
+                },
+                "type": "Constant"
+              },
+              "origin": [
+                "http://example.com/base#TM",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n5"
+              ]
+            },
+            {
+              "attribute": "object",
+              "expression": {
+                "allow_empty": true,
+                "head": {
+                  "base": "http://example.com/base/",
+                  "inner": {
+                    "encoding": "IriSafe",
+                    "pieces": [
+                      {
+                        "text": "c/"
+                      },
+                      {
+                        "attribute": "q:$.id"
+                      }
+                    ],
+                    "type": "Template"
+                  },
+                  "type": "Iri"
+                },
+                "index": [
+                  "#"
+                ],
+                "key": "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n3",
+                "kind": "List",
+                "members": [
+                  {
+                    "inner": {
+                      "attribute": "q:$.values.*",
+                      "type": "Reference"
+                    },
+                    "type": "Literal"
+                  }
+                ],
+                "strategy": "Append",
+                "type": "Gather"
+              },
+              "origin": [
+                "http://example.com/base#TM",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n5",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n3"
+              ]
+            }
+          ]
+        },
+        "type": "Extend"
+      }
+    },
+    {
+      "id": "Project_4",
+      "operator": {
+        "config": {
+          "attributes": [
+            "subject",
+            "predicate",
+            "object"
+          ]
+        },
+        "type": "Project"
+      }
+    },
+    {
+      "id": "Serializer_5",
+      "operator": {
+        "config": {
+          "patterns": [
+            {
+              "object": {
+                "attribute": "object"
+              },
+              "origin": [
+                "http://example.com/base#TM",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n5"
+              ],
+              "predicate": {
+                "attribute": "predicate"
+              },
+              "subject": {
+                "attribute": "subject"
+              }
+            }
+          ]
+        },
+        "type": "Serializer"
+      },
+      "origin": [
+        "http://example.com/base#TM"
+      ]
+    }
+  ]
+}

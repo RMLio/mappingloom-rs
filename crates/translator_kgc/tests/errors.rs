@@ -8,6 +8,7 @@ use translator_kgc::{translate, ErrorKind};
 fn error_codes(subject: &str, pom: &str) -> Vec<(ErrorKind, &'static str)> {
     let mapping = format!(
         "@prefix rml: <http://w3id.org/rml/> .
+        @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
         @prefix formats: <http://www.w3.org/ns/formats/> .
         <http://example.com/tm> rml:subjectMap {subject} ;
           rml:predicateObjectMap {pom} ."
@@ -189,11 +190,149 @@ fn a_term_map_has_at_most_one_condition() {
     );
 }
 
+/// The error codes of a triples map with `subject` as subject map and no
+/// predicate-object map.
+fn subject_error_codes(subject: &str) -> Vec<(ErrorKind, &'static str)> {
+    let mapping = format!(
+        "@prefix rml: <http://w3id.org/rml/> .
+        @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+        <http://example.com/tm> rml:subjectMap {subject} ."
+    );
+    translate(&mapping, None)
+        .expect_err("an error")
+        .iter()
+        .map(|error| (error.kind, error.code))
+        .collect()
+}
+
 #[test]
 fn the_subject_map_of_a_triples_map_without_pom_is_checked() {
+    assert_eq!(
+        subject_error_codes("[ rml:reference \"a\" ; rml:template \"{a}\" ]"),
+        [(ErrorKind::Mapping, "expressions")]
+    );
+}
+
+/// RMLTC-CC-0004-SM2 expects the collections of such a gather map, which
+/// reach no quad.
+#[test]
+fn a_gather_subject_map_without_pom_is_unsupported() {
+    assert_eq!(
+        subject_error_codes(
+            "[ rml:gather ( [ rml:reference \"a\" ] ) ; rml:gatherAs rdf:List ]"
+        ),
+        [(ErrorKind::Unsupported, "feature")]
+    );
+}
+
+#[test]
+fn a_gather_map_has_one_kind() {
+    assert_eq!(
+        error_codes(
+            SUBJECT,
+            "[ rml:predicate <http://example.com/p> ;
+               rml:objectMap [ rml:gather ( [ rml:reference \"a\" ] ) ] ]"
+        ),
+        [(ErrorKind::Mapping, "gather")]
+    );
+}
+
+#[test]
+fn a_gather_map_has_members() {
+    assert_eq!(
+        error_codes(
+            SUBJECT,
+            "[ rml:predicate <http://example.com/p> ;
+               rml:objectMap [ rml:gather () ; rml:gatherAs rdf:Bag ] ]"
+        ),
+        [(ErrorKind::Mapping, "gather")]
+    );
+    assert_eq!(
+        error_codes(
+            SUBJECT,
+            "[ rml:predicate <http://example.com/p> ;
+               rml:objectMap [ rml:gather ( [ rml:reference \"a\" ] ),
+                   ( [ rml:reference \"b\" ] ) ;
+                 rml:gatherAs rdf:Bag ] ]"
+        ),
+        [(ErrorKind::Mapping, "gather")]
+    );
+}
+
+#[test]
+fn only_a_gather_map_has_a_strategy() {
+    assert_eq!(
+        error_codes(
+            SUBJECT,
+            "[ rml:predicate <http://example.com/p> ;
+               rml:objectMap [ rml:reference \"a\" ;
+                 rml:strategy rml:cartesianProduct ] ]"
+        ),
+        [(ErrorKind::Mapping, "gather")]
+    );
+}
+
+#[test]
+fn a_gather_map_is_no_literal() {
+    assert_eq!(
+        error_codes(
+            SUBJECT,
+            "[ rml:predicate <http://example.com/p> ;
+               rml:objectMap [ rml:reference \"a\" ; rml:termType rml:Literal ;
+                 rml:gather ( [ rml:reference \"a\" ] ) ;
+                 rml:gatherAs rdf:List ] ]"
+        ),
+        [(ErrorKind::Mapping, "invalid-term-type")]
+    );
+}
+
+#[test]
+fn an_unnamed_gather_map_is_no_predicate() {
+    assert_eq!(
+        error_codes(
+            SUBJECT,
+            "[ rml:predicateMap [ rml:gather ( [ rml:reference \"a\" ] ) ;
+                 rml:gatherAs rdf:List ] ;
+               rml:object 1 ]"
+        ),
+        [(ErrorKind::Mapping, "invalid-term-type")]
+    );
+}
+
+/// RML-CC names gather maps as subject, predicate and object maps only.
+#[test]
+fn a_gather_map_as_graph_map_is_unsupported() {
+    assert_eq!(
+        error_codes(
+            SUBJECT,
+            "[ rml:predicate <http://example.com/p> ; rml:object 1 ;
+               rml:graphMap [ rml:template \"g/{a}\" ;
+                 rml:gather ( [ rml:reference \"a\" ] ) ;
+                 rml:gatherAs rdf:List ] ]"
+        ),
+        [(ErrorKind::Unsupported, "feature")]
+    );
+}
+
+#[test]
+fn a_join_with_a_gather_subject_map_is_unsupported() {
     let mapping = "@prefix rml: <http://w3id.org/rml/> .
-        <http://example.com/tm> rml:subjectMap [
-          rml:gather ( [ rml:constant <http://example.com/a> ] ) ] .";
+        @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+        <http://example.com/parent>
+          rml:logicalSource [ rml:source [ a rml:FilePath ; rml:path \"p.csv\" ] ;
+            rml:referenceFormulation rml:CSV ] ;
+          rml:subjectMap [ rml:gather ( [ rml:reference \"a\" ] ) ;
+            rml:gatherAs rdf:List ] ;
+          rml:predicateObjectMap [ rml:predicate <http://example.com/p> ;
+            rml:object 1 ] .
+        <http://example.com/child>
+          rml:logicalSource [ rml:source [ a rml:FilePath ; rml:path \"c.csv\" ] ;
+            rml:referenceFormulation rml:CSV ] ;
+          rml:subjectMap [ rml:template \"c/{a}\" ] ;
+          rml:predicateObjectMap [ rml:predicate <http://example.com/p> ;
+            rml:objectMap [ rml:gather ( [
+                rml:parentTriplesMap <http://example.com/parent> ] ) ;
+              rml:gatherAs rdf:List ] ] .";
     let errors = translate(mapping, None).expect_err("an unsupported error");
     assert_eq!(
         errors.iter().map(|e| (e.kind, e.code)).collect::<Vec<_>>(),

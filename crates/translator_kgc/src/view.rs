@@ -435,6 +435,7 @@ impl View {
                 pairs,
                 ordinal: Some(ordinal.clone()),
                 order,
+                nest: None,
             },
             right: Box::new(parent.source),
             right_origin: vec![parent.source_origin],

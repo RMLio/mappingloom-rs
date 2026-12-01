@@ -181,8 +181,8 @@ underlying messages, outermost first). The kinds and their codes:
 | syntax | `invalid-turtle` | the mapping is not valid Turtle; one record per error, with its location (`api` checks the syntax first; `translator_kgc` called directly reports it without location) |
 | syntax | `invalid-shexml` | the mapping is not valid ShExML |
 | mapping | `invalid-mapping` | a legacy translator rejected the mapping; its messages are the causes |
-| mapping | `subject-maps`, `predicate-object-map`, `expressions`, `invalid-template`, `invalid-constant`, `constant-blank-node`, `invalid-term-type`, `no-expression`, `invalid-reference`, `datatype-and-language`, `datatype-or-language-without-literal`, `reference-without-logical-source`, `logical-target`, `source`, `target`, `function`, `condition`, `view`, `view-key`, `field`, `field-name`, `field-cycle` | the canonical translator rejected the mapping; the record's `origin` is the term map, triples map, logical view or field |
-| unsupported | `feature`, `source`, `target`, `function`, `view`, `field`, `unbounded-index`, `unbounded-join` | the canonical translator doesn't translate a gather map, star map, MQTT source, target other than a file path, non-constant function, parameter or return map, or, over a Kafka or WebSocket source, the `#` of a view on a view or a view join yet |
+| mapping | `subject-maps`, `predicate-object-map`, `expressions`, `invalid-template`, `invalid-constant`, `constant-blank-node`, `invalid-term-type`, `no-expression`, `invalid-reference`, `datatype-and-language`, `datatype-or-language-without-literal`, `reference-without-logical-source`, `parent-triples-map`, `join-condition`, `logical-target`, `source`, `target`, `function`, `condition`, `gather`, `view`, `view-key`, `field`, `field-name`, `field-cycle` | the canonical translator rejected the mapping; the record's `origin` is the term map, triples map, logical view or field |
+| unsupported | `feature`, `source`, `target`, `function`, `view`, `field`, `unbounded-index`, `unbounded-join` | the canonical translator doesn't translate a star map, MQTT source, target other than a file path, non-constant function, parameter or return map, a gather map other than a subject, predicate, object map or member, a gather subject map of a triples map without predicate-object maps, a join with a parent whose subject map is a gather map, or, over a Kafka or WebSocket source, the `#` of a view on a view, a view join or a join yet |
 | unsupported | `unsupported-language` | the language has no translator yet (`r2rml`) |
 | internal | `panic` | the translator panicked |
 | internal | `normalizer` | the normalizer failed on a valid Turtle document |
@@ -213,9 +213,9 @@ rules, in order:
 | Rule | What it does |
 |---|---|
 | `2-constant-shortcuts`, `datatype-and-language-shortcuts`, `join-condition-shortcuts`, `function-shortcuts` | expand the shortcuts: `rml:subject`, `rml:predicate`, `rml:object`, `rml:graph`, `rml:datatype`, `rml:language`, `rml:child`, `rml:parent`, `rml:function`, `rml:parameter`, `rml:inputValue`, `rml:return` |
-| `term-types` | make every term type explicit: IRI, or Literal for an object map that is reference-valued, function-valued or has a datatype or language map; a constant keeps none |
+| `term-types` | make every term type explicit: IRI, or Literal for an object map or a gather map's member that is reference-valued, function-valued or has a datatype or language map, and for a gather map IRI with an expression and BlankNode without one; a constant keeps none |
 | `1-classes` | each class of a subject map becomes a predicate-object map |
-| `same-source-joins` | a referencing object map without join condition over an effectively equal logical source takes the parent subject map's expression and term type |
+| `same-source-joins` | a referencing object map without join condition over an effectively equal logical source, also as a gather map's member, takes the parent subject map's expression and term type |
 | `3-split-predicate-object-maps` | one predicate-object map per predicate map, object map and graph map, the subject map's graph maps included |
 | `subject-graph-maps` | removes the subject map's graph maps, which `3-split-predicate-object-maps` gave every predicate-object map |
 | `base-iris` | every triples map gets an `rml:baseIRI`, by default the processor's |
@@ -225,9 +225,10 @@ rules, in order:
 triples map, so a predicate-object map that two triples maps share gets the
 graphs of each one only, and it removes the predicate-object maps it splits.
 `same-source-joins` inlines an object map only when every triples map that
-uses it reads a logical source equal to its parent's: the same node, or one
-whose description is equal ignoring `rdf:type`. It links equal sources with
-`nf:sameSource` while it runs and removes the links before it ends. A
+uses it, directly or through the gather maps of its subject, predicate and
+object maps, reads a logical source equal to its parent's: the same node, or
+one whose description is equal ignoring `rdf:type`. It links equal sources
+with `nf:sameSource` while it runs and removes the links before it ends. A
 normalized triples map is a node with one `rml:predicateObjectMap`; a
 triples map without one produces no triples, and stays for the joins that
 name it as parent.
@@ -309,6 +310,29 @@ A term map with an RML property that the translator doesn't read is an *unsuppor
 so that no feature is dropped silently
 (properties of other vocabularies are annotations);
 a triples map without predicate-object map gives no branch, but its subject map is checked too.
+
+A gather map (RML-CC) is a `Gather` of its `rml:gatherAs`, its strategy and whether it allows an empty collection,
+in a subject, predicate or object map; RML-CC names no other position, so another one is *unsupported*.
+The translator takes the defaults, `rml:append` and no empty collection,
+so the normal form leaves both implicit.
+Its head is the gather map's own expression in its term type, a named collection;
+`term-types` gives it IRI, also for a reference, since a head is a collection node;
+a gather map without expression has term type BlankNode and no head,
+and the executor gives each gather value a fresh blank node,
+from the gather map's origin (its `key`), the iteration index and the value's position,
+so the copies of a split triples map give one head.
+A literal head is a *mapping* error.
+Its members, in the order of the `rml:gather` list, read as object maps: Literal for a reference, a function or a datatype or language map, IRI otherwise.
+A member may be a gather map, whose values are its heads,
+or a referencing object map:
+`same-source-joins` inlines one over the same source without join condition (RMLTC-CC-0008-ROMb),
+and any other one gets a `Nest` Join before the Extend, which binds `nest:<n>` to the parent subjects of its matches, in the parent's iteration order,
+and which the member reads as a `Reference`.
+The Nest's Left input is the branch's records, with an Extend of its child keys (`nest:<n>:key:<i>`) first,
+and its Right input the parent's source, renamed and extended as for a referencing object map, with the parent subject as `parent:subject`.
+A gather subject map of a triples map without predicate-object maps is *unsupported*,
+since its collections reach no quad (RMLTC-CC-0004-SM2, SM3, SM5),
+and so is a join with a parent whose subject map is a gather map.
 
 Algorithms 1–3 give one attribute per query and one value per attribute,
 so a query that feeds two term maps correlates their values,
@@ -489,7 +513,8 @@ The canonical pipeline's tests use the `pipeline-test` harness:
   fixture change.
 
 `translator_kgc/tests/modules.rs` translates every case of
-`translator_new_rml`'s `resources/test/rml-core-tests/` and `rml-io-tests/`
+`translator_new_rml`'s `resources/test/rml-core-tests/`, `rml-io-tests/`,
+`rml-fnml-tests/`, `rml-lv-tests/` and `rml-cc-tests/`
 with the canonical translator, with LF line endings,
 and compares the plan, or the errors, with its snapshot in
 `translator_kgc/tests/<module>/<case>.json` (`UPDATE_SNAPSHOTS=1` rewrites

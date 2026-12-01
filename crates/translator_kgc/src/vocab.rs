@@ -13,11 +13,14 @@ macro_rules! iris {
 }
 
 iris! { "http://w3id.org/rml/":
+    ALLOW_EMPTY_LIST_AND_CONTAINER = "allowEmptyListAndContainer",
+    APPEND = "append",
     BASE_IRI = "baseIRI",
     BLANK_NODE = "BlankNode",
     CHILD_MAP = "childMap",
     COMPRESSION = "compression",
     CONDITION = "condition",
+    CARTESIAN_PRODUCT = "cartesianProduct",
     CONSTANT = "constant",
     CSV = "CSV",
     CURRENT_WORKING_DIRECTORY = "CurrentWorkingDirectory",
@@ -29,6 +32,8 @@ iris! { "http://w3id.org/rml/":
     FILE_PATH = "FilePath",
     FUNCTION_EXECUTION = "functionExecution",
     FUNCTION_MAP = "functionMap",
+    GATHER = "gather",
+    GATHER_AS = "gatherAs",
     GRAPH_MAP = "graphMap",
     INPUT = "input",
     INPUT_VALUE_MAP = "inputValueMap",
@@ -64,6 +69,7 @@ iris! { "http://w3id.org/rml/":
     SOURCE = "source",
     SQL2008_QUERY = "SQL2008Query",
     SQL2008_TABLE = "SQL2008Table",
+    STRATEGY = "strategy",
     SUBJECT_MAP = "subjectMap",
     TARGET = "target",
     TEMPLATE = "template",
@@ -74,6 +80,14 @@ iris! { "http://w3id.org/rml/":
     VIEW_ON = "viewOn",
     XPATH = "XPath",
     XPATH_REFERENCE_FORMULATION = "XPathReferenceFormulation",
+}
+
+// The collection and container classes of RDF, the kinds of a gather map.
+iris! { "http://www.w3.org/1999/02/22-rdf-syntax-ns#":
+    RDF_ALT = "Alt",
+    RDF_BAG = "Bag",
+    RDF_LIST = "List",
+    RDF_SEQ = "Seq",
 }
 
 /// The namespace of CSVW, which describes CSV tables and their dialects.

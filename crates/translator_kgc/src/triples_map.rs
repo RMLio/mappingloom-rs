@@ -1,15 +1,15 @@
 //! Algorithm 1: the branch of one normalized triples map.
 
 use algemaploom_plan::{
-    ExtendOp, ExtendPair, InputRole, JoinKind, JoinOp, JoinPair, NodeIndex,
-    Operator, Plan, Position, ProjectOp, QuadPattern, RenameOp, RenamePair,
-    SerializerOp, TargetOp,
+    Expression, ExtendOp, ExtendPair, InputRole, JoinKind, JoinOp, JoinPair,
+    Nest, NodeIndex, Operator, Plan, Position, ProjectOp, QuadPattern,
+    RenameOp, RenamePair, SerializerOp, TargetOp,
 };
 use oxigraph::model::NamedOrBlankNodeRef;
 
 use crate::mapping::{as_node, Mapping};
 use crate::source::{Logical, Source, Then};
-use crate::term_map::{base_iri, expression, Context, Role};
+use crate::term_map::{base_iri, check_parent, expression, Context, Role};
 use crate::{vocab, Error, ErrorKind};
 
 /// The prefix of the attributes of a join's parent side.
@@ -20,18 +20,24 @@ const PARENT: &str = "parent:";
 pub struct Branch {
     source: Source,
     source_origin: Vec<String>,
+    /// The child keys of the Nest Joins, which an Extend binds before them.
+    nest_keys: ExtendOp,
+    /// The Nest Joins of the referencing members of its gather maps.
+    nests: Vec<Join>,
     extend: ExtendOp,
-    join: Option<Join>,
+    /// The Join of a referencing object map, and the Extend after it of the
+    /// object from the parent subject map.
+    join: Option<(Join, ExtendOp)>,
     serializer: SerializerOp,
     origin: Vec<String>,
     /// The Targets of its term maps; none for the default Target.
     pub targets: Vec<TargetOp>,
 }
 
-/// The parent side of a referencing object map: the parent's source, with
-/// the attributes other than its queries' renamed so that both sides'
-/// schemas are disjoint, an Extend with the parent keys, the Join, and the
-/// Extend of the object from the parent subject map.
+/// The parent side of a join: the parent's source, with the attributes
+/// other than its queries' renamed so that both sides' schemas are
+/// disjoint, an Extend with the parent keys (and for a Nest the parent
+/// subject), and the Join.
 #[derive(Debug)]
 struct Join {
     source: Source,
@@ -39,34 +45,28 @@ struct Join {
     rename: RenameOp,
     keys: ExtendOp,
     join: JoinOp,
-    object: ExtendOp,
     origin: Vec<String>,
 }
 
 impl Branch {
     /// Adds the branch to the plan, and returns its Serializer.
     pub fn add_to(self, plan: &mut Plan) -> NodeIndex {
-        let source = add_source(plan, self.source, self.source_origin);
+        let mut last = add_source(plan, self.source, self.source_origin);
+        if !self.nest_keys.pairs.is_empty() {
+            let keys = plan.add(Operator::Extend(self.nest_keys), vec![]);
+            plan.connect(last, keys);
+            last = keys;
+        }
+        for nest in self.nests {
+            last = add_join(plan, last, nest);
+        }
         let extend = plan.add(Operator::Extend(self.extend), vec![]);
-        plan.connect(source, extend);
+        plan.connect(last, extend);
         let tuples = match self.join {
             None => extend,
-            Some(join) => {
-                let parent = add_source(plan, join.source, join.source_origin);
-                let rename = plan.add(Operator::Rename(join.rename), vec![]);
-                plan.connect(parent, rename);
-                // A join without conditions has no keys to bind.
-                let keys = if join.keys.pairs.is_empty() {
-                    rename
-                } else {
-                    let keys = plan.add(Operator::Extend(join.keys), vec![]);
-                    plan.connect(rename, keys);
-                    keys
-                };
-                let joined = plan.add(Operator::Join(join.join), join.origin);
-                let object = plan.add(Operator::Extend(join.object), vec![]);
-                plan.connect_as(extend, joined, InputRole::Left);
-                plan.connect_as(keys, joined, InputRole::Right);
+            Some((join, object)) => {
+                let joined = add_join(plan, extend, join);
+                let object = plan.add(Operator::Extend(object), vec![]);
                 plan.connect(joined, object);
                 object
             }
@@ -94,6 +94,26 @@ impl Branch {
         plan.connect(project, serializer);
         serializer
     }
+}
+
+/// Adds a Join with `left` as Left input and the parent side as Right
+/// input, and returns the Join.
+fn add_join(plan: &mut Plan, left: NodeIndex, join: Join) -> NodeIndex {
+    let parent = add_source(plan, join.source, join.source_origin);
+    let rename = plan.add(Operator::Rename(join.rename), vec![]);
+    plan.connect(parent, rename);
+    // A join without conditions has no keys to bind.
+    let right = if join.keys.pairs.is_empty() {
+        rename
+    } else {
+        let keys = plan.add(Operator::Extend(join.keys), vec![]);
+        plan.connect(rename, keys);
+        keys
+    };
+    let joined = plan.add(Operator::Join(join.join), join.origin);
+    plan.connect_as(left, joined, InputRole::Left);
+    plan.connect_as(right, joined, InputRole::Right);
+    joined
 }
 
 /// Adds a Read, its Iterate and the operators after it, and returns the
@@ -171,8 +191,10 @@ pub fn subject_map<'a>(
 
 /// Checks the subject map and the source of a triples map without
 /// predicate-object maps, which gives no branch, so that a feature they use,
-/// such as a gather map, or an error in a logical view, is reported rather
-/// than dropped.
+/// or an error in a logical view, is reported rather than dropped.
+/// A gather map as the subject map of a triples map that has no
+/// predicate-object maps at all, not even in its copies, is *unsupported*:
+/// RMLTC-CC-0004-SM2 expects its collections, which reach no quad.
 pub fn check_subject_map(
     mapping: &Mapping,
     triples_map: NamedOrBlankNodeRef<'_>,
@@ -180,6 +202,18 @@ pub fn check_subject_map(
     let map = subject_map(mapping, triples_map)?;
     let mut context = Context::new(base_iri(mapping, triples_map), "");
     expression(mapping, map, Role::Subject, &mut context)?;
+    if mapping.object(map, vocab::GATHER).is_some()
+        && !mapping.has_copies(triples_map)
+    {
+        return Err(Error::new(
+            ErrorKind::Unsupported,
+            "feature",
+            "a gather map as the subject map of a triples map without \
+             predicate-object maps is not translated"
+                .into(),
+        )
+        .at(mapping.origin(map)));
+    }
     Logical::new(mapping, triples_map)?
         .source(mapping, &context.queries)
         .map(|_| ())
@@ -266,12 +300,23 @@ pub fn translate(
     }
     let join = match parent {
         Some(parent) => {
-            let object_origin = vec![tm_origin.clone(), pom_origin.clone()];
-            match join(mapping, object_map, parent, &mut context, object_origin)
-            {
-                Ok((join, keys)) => {
-                    pairs.extend(keys);
-                    Some(join)
+            match parent_side(mapping, object_map, parent, &mut context, "") {
+                Ok(side) => {
+                    pairs.extend(side.child_keys);
+                    let origin = vec![
+                        tm_origin.clone(),
+                        pom_origin.clone(),
+                        mapping.origin(object_map),
+                        side.subject_origin,
+                    ];
+                    let object = ExtendOp {
+                        pairs: vec![ExtendPair {
+                            attribute: "object".into(),
+                            expression: side.subject,
+                            origin,
+                        }],
+                    };
+                    Some((side.join, object))
                 }
                 Err(found) => {
                     errors.extend(found);
@@ -281,6 +326,42 @@ pub fn translate(
         }
         None => None,
     };
+    // Each referencing member of a gather map gets a Nest Join, whose child
+    // keys an Extend before it binds.
+    let mut nest_keys = Vec::new();
+    let mut nests = Vec::new();
+    let members = std::mem::take(&mut context.nests);
+    for (i, member) in members.into_iter().enumerate() {
+        let key_prefix = format!("nest:{i}:");
+        match parent_side(
+            mapping,
+            member.member.as_ref(),
+            member.parent.as_ref(),
+            &mut context,
+            &key_prefix,
+        ) {
+            Ok(mut side) => {
+                nest_keys.extend(side.child_keys);
+                let from = format!("{PARENT}subject");
+                side.join.keys.pairs.push(ExtendPair {
+                    attribute: from.clone(),
+                    expression: side.subject,
+                    origin: vec![
+                        mapping.origin(member.member.as_ref()),
+                        side.subject_origin,
+                    ],
+                });
+                side.join.join.kind = JoinKind::Nest;
+                side.join.join.order = side.index;
+                side.join.join.nest = Some(Nest {
+                    into: member.attribute,
+                    from,
+                });
+                nests.push(side.join);
+            }
+            Err(found) => errors.extend(found),
+        }
+    }
     // A join's triple goes to the targets of the child's term maps only:
     // the parent's subject map was read in a context of its own (S9).
     let mut targets = Vec::new();
@@ -304,17 +385,20 @@ pub fn translate(
             return Err(errors);
         }
     };
-    if let Some(join) = &join {
-        if !source.read.access.bounded() || !join.source.read.access.bounded() {
-            return Err(vec![Error::new(
-                ErrorKind::Unsupported,
-                "unbounded-join",
-                "a referencing object map over a Kafka or WebSocket source: \
-                 joins of streams are deferred"
-                    .into(),
-            )
-            .at(pom_origin.clone())]);
-        }
+    let unbounded = |join: &Join| {
+        !source.read.access.bounded() || !join.source.read.access.bounded()
+    };
+    if join.as_ref().is_some_and(|(join, _)| unbounded(join))
+        || nests.iter().any(unbounded)
+    {
+        return Err(vec![Error::new(
+            ErrorKind::Unsupported,
+            "unbounded-join",
+            "a referencing object map over a Kafka or WebSocket source: \
+             joins of streams are deferred"
+                .into(),
+        )
+        .at(pom_origin.clone())]);
     }
 
     let attribute = |name: &str| Position::Attribute {
@@ -330,6 +414,8 @@ pub fn translate(
     Ok(Branch {
         source,
         source_origin,
+        nest_keys: ExtendOp { pairs: nest_keys },
+        nests,
         extend: ExtendOp { pairs },
         join,
         serializer: SerializerOp {
@@ -340,21 +426,36 @@ pub fn translate(
     })
 }
 
-/// The parent side of the referencing object map `object_map`,
-/// and the child keys, which the child's Extend binds:
-/// one pair of keys per join condition,
-/// and the object from the parent's subject map,
-/// evaluated after the Join with the parent's base IRI (Algorithm 1).
+/// The parent side of a join of a referencing object map, which is an
+/// object map or a member of a gather map.
+struct ParentSide {
+    /// An Inner Join, with the parent keys in its Right Extend.
+    join: Join,
+    /// The child keys, which the child's Extend binds.
+    child_keys: Vec<ExtendPair>,
+    /// The parent subject map's expression, and its origin.
+    subject: Expression,
+    subject_origin: String,
+    /// The parent's iteration index, which orders its matches.
+    index: Vec<String>,
+}
+
+/// The parent side of the referencing object map `map`:
+/// one pair of keys per join condition, the child's named
+/// `<key_prefix>key:<i>`,
+/// and the parent subject map's expression,
+/// with the parent's base IRI and its fresh blank nodes indexed by the
+/// parent's iteration index (Algorithm 1).
 /// A join condition's maps are expression maps of any kind,
 /// and the Join compares their values by lexical form.
-fn join(
+fn parent_side(
     mapping: &Mapping,
-    object_map: NamedOrBlankNodeRef<'_>,
+    map: NamedOrBlankNodeRef<'_>,
     parent: NamedOrBlankNodeRef<'_>,
     child: &mut Context,
-    object_origin: Vec<String>,
-) -> Result<(Join, Vec<ExtendPair>), Vec<Error>> {
-    let rom_origin = mapping.origin(object_map);
+    key_prefix: &str,
+) -> Result<ParentSide, Vec<Error>> {
+    let rom_origin = mapping.origin(map);
     let unsupported = |node, message| {
         Error::new(ErrorKind::Unsupported, "feature", message)
             .at(mapping.origin(node))
@@ -363,12 +464,13 @@ fn join(
         Error::new(ErrorKind::Mapping, "join-condition", message)
             .at(mapping.origin(node))
     };
+    check_parent(mapping, map, parent).map_err(|error| vec![error])?;
     let mut errors = Vec::new();
     if let Err(message) = mapping.only_known_properties(
-        object_map,
+        map,
         &[vocab::PARENT_TRIPLES_MAP, vocab::JOIN_CONDITION],
     ) {
-        errors.push(unsupported(object_map, message));
+        errors.push(unsupported(map, message));
     }
     let (mut parent_context, logical) = context(mapping, parent, PARENT);
     let object = subject_map(mapping, parent)
@@ -381,12 +483,10 @@ fn join(
     // Each join condition as its child and parent expressions, sorted, since
     // the normal form has no order.
     let mut conditions = Vec::new();
-    for condition in mapping.objects(object_map, vocab::JOIN_CONDITION) {
+    for condition in mapping.objects(map, vocab::JOIN_CONDITION) {
         let Some(condition) = as_node(condition) else {
-            errors.push(mapping_error(
-                object_map,
-                "a join condition is a node".into(),
-            ));
+            errors
+                .push(mapping_error(map, "a join condition is a node".into()));
             continue;
         };
         if let Err(message) = mapping.only_known_properties(
@@ -455,7 +555,7 @@ fn join(
             origins.dedup();
             origins
         };
-        let left = format!("key:{i}");
+        let left = format!("{key_prefix}key:{i}");
         let right = format!("{PARENT}key:{i}");
         child_keys.push(ExtendPair {
             attribute: left.clone(),
@@ -479,11 +579,8 @@ fn join(
             })
             .collect(),
     };
-    let mut origin = object_origin;
-    origin.push(rom_origin.clone());
-    origin.push(mapping.origin(parent_map));
-    Ok((
-        Join {
+    Ok(ParentSide {
+        join: Join {
             source,
             source_origin,
             rename,
@@ -493,16 +590,13 @@ fn join(
                 pairs,
                 ordinal: None,
                 order: vec![],
-            },
-            object: ExtendOp {
-                pairs: vec![ExtendPair {
-                    attribute: "object".into(),
-                    expression: object,
-                    origin,
-                }],
+                nest: None,
             },
             origin: vec![rom_origin],
         },
         child_keys,
-    ))
+        subject: object,
+        subject_origin: mapping.origin(parent_map),
+        index: parent_context.index,
+    })
 }

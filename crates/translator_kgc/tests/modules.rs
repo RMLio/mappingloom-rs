@@ -29,6 +29,11 @@ fn fnml_cases() {
 }
 
 #[test]
+fn cc_cases() {
+    module_cases("rml-cc-tests", "cc");
+}
+
+#[test]
 fn lv_cases() {
     module_cases("rml-lv-tests", "lv");
 }

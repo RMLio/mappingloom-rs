@@ -162,6 +162,16 @@
         }
       ]
     },
+    "CollectionKind": {
+      "description": "The kind of a gather value: an RDF collection or one of the containers.",
+      "enum": [
+        "List",
+        "Bag",
+        "Seq",
+        "Alt"
+      ],
+      "type": "string"
+    },
     "Compression": {
       "enum": [
         "Gzip",
@@ -485,6 +495,60 @@
             "value"
           ],
           "type": "object"
+        },
+        {
+          "description": "The gather values of a gather map (RML-CC): each a head term, a kind and\nan ordered list of member terms, which the Target writes as a collection\nor container in the graph of each quad that holds it.\nWith `append`, one gather value per head whose members are the\nconcatenation of the members' lists, in declaration order, duplicates\nkept; with `cartesianProduct`, one per head and combination, with one\nvalue of each member. Without members, a gather value only if\n`allow_empty`: a list's head is then `rdf:nil`, a container's has its\ntype only. A member may be a Gather, whose values are its heads.",
+          "properties": {
+            "allow_empty": {
+              "type": "boolean"
+            },
+            "head": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Expression"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The head of a named collection: one gather value per term, and\nwithin one Target and graph the gather values with one head form\none collection, their members in the order of `index`, then of\ntheir position in the tuple's gather values.\nAbsent for unnamed collections, whose head is a fresh blank node\nper gather value, identified by `key`, the values of `index` and\nthe gather value's position in the tuple's gather values."
+            },
+            "index": {
+              "description": "The attributes of the tuple's iteration index, `#` first.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "key": {
+              "type": "string"
+            },
+            "kind": {
+              "$ref": "#/$defs/CollectionKind"
+            },
+            "members": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "type": "array"
+            },
+            "strategy": {
+              "$ref": "#/$defs/Strategy"
+            },
+            "type": {
+              "const": "Gather",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "kind",
+            "strategy",
+            "key",
+            "index",
+            "members"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -627,6 +691,11 @@
           "const": "LeftOuter",
           "description": "The inner result, and each Left tuple without match, with the Right attributes absent.",
           "type": "string"
+        },
+        {
+          "const": "Nest",
+          "description": "One tuple per Left tuple t: t with `nest.into` bound to the values of\n`nest.from` of its matches, ordered by `order`, the empty list for none.",
+          "type": "string"
         }
       ]
     },
@@ -636,8 +705,19 @@
         "kind": {
           "$ref": "#/$defs/JoinKind"
         },
+        "nest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Nest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a Nest binds; absent for the other kinds."
+        },
         "order": {
-          "description": "The Right attributes that order a Left tuple's matches for `ordinal`.",
+          "description": "The Right attributes that order a Left tuple's matches,\nfor `ordinal` and for a Nest.",
           "items": {
             "type": "string"
           },
@@ -692,6 +772,22 @@
       "required": [
         "prefix",
         "iri"
+      ],
+      "type": "object"
+    },
+    "Nest": {
+      "description": "The attribute `into` that a Nest binds, for each Left tuple, to the\nconcatenation of the Right attribute `from` over its matches.",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "into": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "into",
+        "from"
       ],
       "type": "object"
     },
@@ -1129,6 +1225,14 @@
         "patterns"
       ],
       "type": "object"
+    },
+    "Strategy": {
+      "description": "How a Gather combines the values of its members.",
+      "enum": [
+        "Append",
+        "CartesianProduct"
+      ],
+      "type": "string"
     },
     "TargetAccess": {
       "description": "Where a Target writes.",

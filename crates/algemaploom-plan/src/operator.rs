@@ -254,9 +254,21 @@ pub struct JoinOp {
     /// absent for none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ordinal: Option<String>,
-    /// The Right attributes that order a Left tuple's matches for `ordinal`.
+    /// The Right attributes that order a Left tuple's matches,
+    /// for `ordinal` and for a Nest.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub order: Vec<String>,
+    /// What a Nest binds; absent for the other kinds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nest: Option<Nest>,
+}
+
+/// The attribute `into` that a Nest binds, for each Left tuple, to the
+/// concatenation of the Right attribute `from` over its matches.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct Nest {
+    pub into: String,
+    pub from: String,
 }
 
 /// What a Join gives for its matches.
@@ -266,6 +278,9 @@ pub enum JoinKind {
     Inner,
     /// The inner result, and each Left tuple without match, with the Right attributes absent.
     LeftOuter,
+    /// One tuple per Left tuple t: t with `nest.into` bound to the values of
+    /// `nest.from` of its matches, ordered by `order`, the empty list for none.
+    Nest,
 }
 
 /// A Left and a Right attribute whose values a Join compares.

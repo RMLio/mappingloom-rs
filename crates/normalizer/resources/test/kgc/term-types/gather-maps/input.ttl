@@ -1,0 +1,23 @@
+@prefix rml: <http://w3id.org/rml/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix nf: <https://w3id.org/imec/knows/ns/rml/normal-form#> .
+@prefix ex: <http://example.com/> .
+
+# A gather map is an IRI with an expression, also a reference, and a blank
+# node without one; a member reads as an object map (RML-CC, provisional).
+ex:TM rml:subjectMap ex:SM ; rml:predicateObjectMap ex:POM .
+ex:SM rml:gather ( ex:Ref ) ; rml:gatherAs rdf:List .
+ex:POM rml:predicateMap ex:PM ;
+  rml:objectMap ex:Named, ex:Unnamed, ex:Given, ex:Constant .
+ex:PM rml:constant ex:p .
+ex:Named rml:reference "id" ; rml:gather ( ex:Tmpl ex:Nested ex:ROM ) .
+ex:Nested rml:gather ( ex:Const ) .
+ex:Unnamed rml:gather ( ex:Typed ) .
+ex:Given rml:template "l/{id}" ; rml:termType rml:BlankNode ;
+  rml:gather ( ex:Ref ) .
+ex:Constant rml:constant ex:list ; rml:gather ( ex:Ref ) .
+ex:Ref rml:reference "a" .
+ex:Tmpl rml:template "o/{a}" .
+ex:Const rml:constant "c" .
+ex:Typed rml:template "{a}" ; rml:datatypeMap [ rml:constant ex:t ] .
+ex:ROM rml:parentTriplesMap ex:TM .

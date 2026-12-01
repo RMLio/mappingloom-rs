@@ -4,12 +4,15 @@
 //! datatype and language maps,
 //! every term type of RML-KGC,
 //! fresh blank nodes,
-//! function executions and conditions (RML-FNML).
+//! function executions and conditions (RML-FNML),
+//! and gather maps (RML-CC).
 
 use std::collections::BTreeMap;
 
-use algemaploom_plan::{Encoding, Expression, Parameter, Piece, Term};
-use oxigraph::model::vocab::xsd;
+use algemaploom_plan::{
+    CollectionKind, Encoding, Expression, Parameter, Piece, Strategy, Term,
+};
+use oxigraph::model::vocab::{rdf, xsd};
 use oxigraph::model::{
     NamedNodeRef, NamedOrBlankNode, NamedOrBlankNodeRef, TermRef,
 };
@@ -35,8 +38,9 @@ pub enum Role {
 
 /// What the term maps of one triples map share: the base IRI, the
 /// attributes of their queries, which become the fields of the Iterate
-/// (Algorithm 2), and their logical targets. Every attribute starts with
-/// `prefix`, so that the parent side of a join has attributes of its own.
+/// (Algorithm 2), their logical targets, and the gather maps' members that
+/// join another source. Every attribute starts with `prefix`, so that the
+/// parent side of a join has attributes of its own.
 pub struct Context {
     pub base_iri: Option<String>,
     pub prefix: &'static str,
@@ -47,6 +51,18 @@ pub struct Context {
     /// The attributes of the iteration index, which identifies a fresh
     /// blank node: `#`, and the index of each field of a logical view.
     pub index: Vec<String>,
+    /// The referencing object maps among the members of gather maps,
+    /// which a Nest Join gives their parent subjects.
+    pub nests: Vec<NestMember>,
+}
+
+/// A referencing object map as a member of a gather map: the member, its
+/// parent triples map, and the attribute that its Nest Join binds to the
+/// parent subjects of its matches, which the member reads.
+pub struct NestMember {
+    pub member: NamedOrBlankNode,
+    pub parent: NamedOrBlankNode,
+    pub attribute: String,
 }
 
 impl Context {
@@ -57,6 +73,7 @@ impl Context {
             queries: BTreeMap::new(),
             targets: Vec::new(),
             index: vec![format!("{prefix}#")],
+            nests: Vec::new(),
         }
     }
 
@@ -82,6 +99,17 @@ const KNOWN: &[NamedNodeRef<'static>] = &[
     vocab::FUNCTION_EXECUTION,
     vocab::RETURN_MAP,
     vocab::CONDITION,
+    vocab::GATHER,
+    vocab::GATHER_AS,
+    vocab::STRATEGY,
+    vocab::ALLOW_EMPTY_LIST_AND_CONTAINER,
+];
+
+/// The properties of a gather map besides its members.
+const GATHER_OPTIONS: [NamedNodeRef<'static>; 3] = [
+    vocab::GATHER_AS,
+    vocab::STRATEGY,
+    vocab::ALLOW_EMPTY_LIST_AND_CONTAINER,
 ];
 
 /// The term types that give an IRI.
@@ -138,7 +166,21 @@ pub fn expression(
             context.targets.push(target.into_owned());
         }
     }
-    let value = value(mapping, map, role, context)?;
+    let value = match mapping.object(map, vocab::GATHER) {
+        Some(members) => gather(mapping, map, members, role, context)?,
+        None if GATHER_OPTIONS
+            .iter()
+            .any(|property| mapping.object(map, *property).is_some()) =>
+        {
+            return Err(mapping_error(
+                "gather",
+                "only a gather map has rml:gatherAs, rml:strategy or \
+                 rml:allowEmptyListAndContainer"
+                    .into(),
+            ))
+        }
+        None => value(mapping, map, role, context)?,
+    };
     // A condition keeps the values once per true condition value (fnml IF).
     match mapping.objects(map, vocab::CONDITION).as_slice() {
         [] => Ok(value),
@@ -211,6 +253,9 @@ fn value(
     // An inlined parent subject map (`same-source-joins`) takes its parent's
     // base IRI and fresh blank nodes.
     let parent = mapping.node(map, vocab::NF_PARENT_TRIPLES_MAP);
+    if let Some(parent) = parent {
+        check_parent(mapping, map, parent)?;
+    }
     let (property, value) = match value {
         Some((property, constant)) if property == vocab::CONSTANT => {
             let term = constant_term(constant, role).map_err(|message| {
@@ -305,6 +350,214 @@ fn value(
             }
         }
     })
+}
+
+/// The Gather of the gather map `map` (RML-CC): its kind, its strategy
+/// (`rml:append` by default), whether it allows an empty collection (not by
+/// default), its head, and its members in order. The head is the gather
+/// map's own expression in its term type, a named collection; without one,
+/// the term type is BlankNode and each gather value gets a fresh blank node,
+/// identified as a fresh blank node of the gather map is. A member reads as
+/// an object map; a referencing object map that a Nest Join gives its
+/// parent subjects is read from the Nest Join's attribute.
+fn gather(
+    mapping: &Mapping,
+    map: NamedOrBlankNodeRef<'_>,
+    members: TermRef<'_>,
+    role: Role,
+    context: &mut Context,
+) -> Result<Expression, Error> {
+    let error = |kind, code, message: String| {
+        Error::new(kind, code, message).at(mapping.origin(map))
+    };
+    let gather_error =
+        |message: &str| error(ErrorKind::Mapping, "gather", message.into());
+    // RML-CC names gather maps as subject, predicate and object maps.
+    if !matches!(role, Role::Subject | Role::Predicate | Role::Object) {
+        return Err(error(
+            ErrorKind::Unsupported,
+            "feature",
+            format!("a gather map as a {role:?} map is not translated"),
+        ));
+    }
+    if mapping.objects(map, vocab::GATHER).len() > 1 {
+        return Err(gather_error("a gather map has one rml:gather"));
+    }
+    let kind = match mapping.objects(map, vocab::GATHER_AS).as_slice() {
+        [TermRef::NamedNode(kind)] if *kind == vocab::RDF_LIST => {
+            CollectionKind::List
+        }
+        [TermRef::NamedNode(kind)] if *kind == vocab::RDF_BAG => {
+            CollectionKind::Bag
+        }
+        [TermRef::NamedNode(kind)] if *kind == vocab::RDF_SEQ => {
+            CollectionKind::Seq
+        }
+        [TermRef::NamedNode(kind)] if *kind == vocab::RDF_ALT => {
+            CollectionKind::Alt
+        }
+        _ => {
+            return Err(gather_error(
+                "a gather map has one rml:gatherAs: rdf:List, rdf:Bag, \
+                 rdf:Seq or rdf:Alt",
+            ))
+        }
+    };
+    let strategy = match mapping.objects(map, vocab::STRATEGY).as_slice() {
+        [] => Strategy::Append,
+        [TermRef::NamedNode(s)] if *s == vocab::APPEND => Strategy::Append,
+        [TermRef::NamedNode(s)] if *s == vocab::CARTESIAN_PRODUCT => {
+            Strategy::CartesianProduct
+        }
+        _ => {
+            return Err(gather_error(
+                "a gather map has at most one rml:strategy: rml:append or \
+                 rml:cartesianProduct",
+            ))
+        }
+    };
+    let allow_empty = match mapping
+        .objects(map, vocab::ALLOW_EMPTY_LIST_AND_CONTAINER)
+        .as_slice()
+    {
+        [] => false,
+        [TermRef::Literal(literal)] if literal.datatype() == xsd::BOOLEAN => {
+            matches!(literal.value(), "true" | "1")
+        }
+        _ => {
+            return Err(gather_error(
+                "a gather map has at most one \
+                 rml:allowEmptyListAndContainer, a boolean",
+            ))
+        }
+    };
+    // A head is a collection or container node.
+    let literal = mapping.object(map, vocab::TERM_TYPE)
+        == Some(vocab::LITERAL.into())
+        || matches!(
+            mapping.object(map, vocab::CONSTANT),
+            Some(TermRef::Literal(_))
+        );
+    if literal {
+        return Err(error(
+            ErrorKind::Mapping,
+            "invalid-term-type",
+            "a gather map gives an IRI or a blank node".into(),
+        ));
+    }
+    let named = [
+        vocab::CONSTANT,
+        vocab::REFERENCE,
+        vocab::TEMPLATE,
+        vocab::FUNCTION_EXECUTION,
+    ]
+    .iter()
+    .any(|property| mapping.object(map, *property).is_some());
+    let head = if named {
+        Some(Box::new(value(mapping, map, role, context)?))
+    } else {
+        // The fresh blank node of an unnamed head is checked as any other.
+        value(mapping, map, role, context)?;
+        None
+    };
+    let list = member_list(mapping, members)
+        .map_err(|message| gather_error(&message))?;
+    let mut expressions = Vec::new();
+    for member in list {
+        expressions.push(
+            match mapping.object(member, vocab::PARENT_TRIPLES_MAP) {
+                Some(parent) => {
+                    let parent = as_node(parent).ok_or_else(|| {
+                        Error::new(
+                            ErrorKind::Mapping,
+                            "parent-triples-map",
+                            "a parent triples map is a node".into(),
+                        )
+                        .at(mapping.origin(member))
+                    })?;
+                    let attribute = format!(
+                        "{}nest:{}",
+                        context.prefix,
+                        context.nests.len()
+                    );
+                    context.nests.push(NestMember {
+                        member: member.into_owned(),
+                        parent: parent.into_owned(),
+                        attribute: attribute.clone(),
+                    });
+                    Expression::Reference { attribute }
+                }
+                None => expression(mapping, member, Role::Object, context)?,
+            },
+        );
+    }
+    Ok(Expression::Gather {
+        kind,
+        strategy,
+        allow_empty,
+        head,
+        key: mapping.origin(map),
+        index: context.index.clone(),
+        members: expressions,
+    })
+}
+
+/// The members of a gather map: the nodes of its RDF list, which is not
+/// empty.
+fn member_list<'a>(
+    mapping: &'a Mapping,
+    list: TermRef<'a>,
+) -> Result<Vec<NamedOrBlankNodeRef<'a>>, String> {
+    let mut members = Vec::new();
+    let mut cell = list;
+    let mut cells = Vec::new();
+    while cell != rdf::NIL.into() {
+        let malformed = || "rml:gather is an RDF list of term maps".to_string();
+        let node = as_node(cell).filter(|node| !cells.contains(node));
+        let node = node.ok_or_else(malformed)?;
+        cells.push(node);
+        let (first, rest) = match (
+            mapping.objects(node, rdf::FIRST).as_slice(),
+            mapping.objects(node, rdf::REST).as_slice(),
+        ) {
+            ([first], [rest]) => (*first, *rest),
+            _ => return Err(malformed()),
+        };
+        members.push(as_node(first).ok_or_else(malformed)?);
+        cell = rest;
+    }
+    if members.is_empty() {
+        return Err("a gather map has at least one member".into());
+    }
+    Ok(members)
+}
+
+/// An unsupported error if the subject map of `parent`, the parent triples
+/// map of the referencing object map `map`, is a gather map:
+/// a join with a gather map is not translated.
+pub fn check_parent(
+    mapping: &Mapping,
+    map: NamedOrBlankNodeRef<'_>,
+    parent: NamedOrBlankNodeRef<'_>,
+) -> Result<(), Error> {
+    let gathers = mapping
+        .objects(parent, vocab::SUBJECT_MAP)
+        .into_iter()
+        .filter_map(as_node)
+        .any(|subject_map| {
+            mapping.object(subject_map, vocab::GATHER).is_some()
+        });
+    if gathers {
+        return Err(Error::new(
+            ErrorKind::Unsupported,
+            "feature",
+            "a referencing object map whose parent's subject map is a \
+             gather map is not translated"
+                .into(),
+        )
+        .at(mapping.origin(map)));
+    }
+    Ok(())
 }
 
 /// The term type of a term map, checked against its position, its constant

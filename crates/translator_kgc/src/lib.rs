@@ -182,7 +182,8 @@ fn same_file_targets(branches: &[triples_map::Branch]) -> Vec<Error> {
                 ErrorKind::Mapping,
                 "target",
                 format!(
-                    "two logical targets with different descriptions write                      {path}"
+                    "two logical targets with different descriptions write \
+                     {path}"
                 ),
             )),
             Some(_) => {}

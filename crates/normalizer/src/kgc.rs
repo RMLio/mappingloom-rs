@@ -114,14 +114,24 @@ INSERT { ?map rml:termType ?type }
 WHERE {
     {
         ?x rml:subjectMap|rml:predicateMap|rml:graphMap|rml:datatypeMap ?map .
+        FILTER NOT EXISTS { ?map rml:gather ?members }
         BIND (rml:IRI AS ?type)
     } UNION {
-        ?x rml:objectMap ?map .
+        # A member of a gather map reads as an object map (RML-CC).
+        ?x rml:objectMap|(rml:gather/rdf:rest*/rdf:first) ?map .
         FILTER NOT EXISTS { ?map rml:parentTriplesMap ?parent }
+        FILTER NOT EXISTS { ?map rml:gather ?members }
         BIND (IF(EXISTS {
             ?map rml:reference|rml:languageMap|rml:datatypeMap
                 |rml:functionExecution ?v
         }, rml:Literal, rml:IRI) AS ?type)
+    } UNION {
+        # A gather map's head is a named collection node, or else a fresh
+        # blank node.
+        ?map rml:gather ?members .
+        BIND (IF(EXISTS {
+            ?map rml:reference|rml:template|rml:functionExecution ?v
+        }, rml:IRI, rml:BlankNode) AS ?type)
     }
     FILTER NOT EXISTS { ?map rml:termType ?given }
     FILTER NOT EXISTS { ?map rml:constant ?constant }
@@ -231,8 +241,9 @@ WHERE {
 ];
 
 /// Inlines the parent subject map of a referencing object map without join
-/// condition when every triples map with the object map reads a logical
-/// source equal to the parent's: the same one, or one with an equal
+/// condition when every triples map that uses the object map, directly or as
+/// a member of a gather map in its subject, predicate or object maps, reads a
+/// logical source equal to the parent's: the same one, or one with an equal
 /// description. The `nf:sameSource` links between equal sources exist only
 /// while this rule runs.
 fn inline_same_source_joins(store: &Store) -> NormalizerResult<()> {
@@ -249,9 +260,12 @@ WHERE {
     ?om rml:parentTriplesMap ?ptm .
     FILTER NOT EXISTS { ?om rml:joinCondition ?jc }
     OPTIONAL { ?ptm rml:logicalSource ?pls }
-    # Every triples map with this object map reads an equal source.
+    # Every triples map with this object map, also as a member of its gather
+    # maps, reads an equal source.
     FILTER NOT EXISTS {
-        ?tm rml:predicateObjectMap/rml:objectMap ?om .
+        ?tm (rml:subjectMap
+                |rml:predicateObjectMap/(rml:predicateMap|rml:objectMap))
+            /(rml:gather/rdf:rest*/rdf:first)* ?om .
         OPTIONAL { ?tm rml:logicalSource ?ls }
         FILTER (!IF(BOUND(?ls), BOUND(?pls) && (?ls = ?pls
             || EXISTS { ?ls nf:sameSource ?pls }), !BOUND(?pls)))

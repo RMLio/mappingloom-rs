@@ -1,0 +1,23 @@
+@prefix rml: <http://w3id.org/rml/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix nf: <https://w3id.org/imec/knows/ns/rml/normal-form#> .
+@prefix ex: <http://example.com/> .
+
+ex:TM rml:logicalSource ex:LS ;
+  rml:subjectMap [ rml:gather ( ex:InSubject ) ] ;
+  rml:predicateObjectMap [ rml:objectMap [
+      rml:gather ( ex:Same [ rml:gather ( ex:Nested ) ] ex:Joined ) ] ] .
+ex:Other rml:logicalSource ex:OtherLS ;
+  rml:predicateObjectMap [ rml:objectMap [ rml:gather ( ex:Elsewhere ) ] ] ;
+  rml:predicateObjectMap [ rml:predicateMap [ rml:gather ( ex:InPredicate ) ] ] .
+ex:InSubject rml:template "p/{a}" ; rml:termType rml:IRI ;
+  nf:parentTriplesMap ex:Parent .
+ex:Same rml:template "p/{a}" ; rml:termType rml:IRI ;
+  nf:parentTriplesMap ex:Parent .
+ex:Nested rml:template "p/{a}" ; rml:termType rml:IRI ;
+  nf:parentTriplesMap ex:Parent .
+ex:Joined rml:parentTriplesMap ex:Parent ; rml:joinCondition ex:JC .
+ex:Elsewhere rml:parentTriplesMap ex:Parent .
+ex:InPredicate rml:parentTriplesMap ex:Parent .
+ex:Parent rml:logicalSource ex:LS ;
+  rml:subjectMap [ rml:template "p/{a}" ; rml:termType rml:IRI ] .
