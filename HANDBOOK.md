@@ -155,7 +155,7 @@ object (`request::Options`), which is JSON in the bindings and in
 | `language` | `rml-kgc`, `rml-io`, `r2rml` or `shexml`; required |
 | `base_iri` | the processor's base IRI (see How a mapping becomes a plan) |
 | `optimizer` | an object from rule id to `true` or `false`; a rule without a toggle takes its default |
-| `translator` | `legacy` (default) or `canonical`, the canonical pipeline; `canonical` for `rml-kgc` only |
+| `translator` | `canonical`, the canonical pipeline (the default for `rml-kgc`, and for `rml-kgc` only), or `legacy` (the default for the other languages); the legacy translators are at risk |
 
 `api::translate` returns a `Translation` (the plan and the warnings)
 or `TranslationErrors` (at least one error, and the warnings found before).
@@ -178,6 +178,7 @@ underlying messages, outermost first). The kinds and their codes:
 | request | `invalid-base-iri` | `base_iri` is no absolute IRI |
 | request | `unknown-rule` | an optimizer toggle names no rule |
 | request | `ignored-option` (warning) | `base_iri` for ShExML, which has no base IRI |
+| request | `at-risk` (warning) | a legacy translator made the plan: `translator_new_rml`, or the translator of RML.io or ShExML, which a minor release removes once the language has a canonical pipeline |
 | syntax | `invalid-turtle` | the mapping is not valid Turtle; one record per error, with its location (`api` checks the syntax first; `translator_kgc` called directly reports it without location) |
 | syntax | `invalid-shexml` | the mapping is not valid ShExML |
 | mapping | `invalid-mapping` | a legacy translator rejected the mapping; its messages are the causes |
@@ -196,9 +197,10 @@ code among its files.
 
 ## The canonical pipeline
 
-The canonical pipeline replaces `translator_new_rml` for RML-KGC in three
-stages: normalize, translate, optimize. It is built next to the legacy
-translators, and a request with `"translator": "canonical"` takes it. Its normalizer follows the normal form
+The canonical pipeline translates RML-KGC in three stages: normalize,
+translate, optimize. It is the default for `rml-kgc`; `translator_new_rml`,
+which it replaces, stays selectable with `"translator": "legacy"` until a
+minor release removes it (at risk). Its normalizer follows the normal form
 of Min & Hartig (Appendix A), adapted to RML-KGC.
 
 **Normalizer.** `normalizer::normalize_kgc(mapping, base_iri)`, with the

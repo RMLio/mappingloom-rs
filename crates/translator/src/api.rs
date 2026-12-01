@@ -45,7 +45,8 @@ fn translate_unguarded(
     let optimizer = Optimizer::new(&options.optimizer).map_err(|err| {
         Record::new(Kind::Request, "unknown-rule", err.to_string())
     })?;
-    if options.translator == Translator::Canonical
+    let translator = options.translator();
+    if translator == Translator::Canonical
         && options.language != Language::RmlKgc
     {
         return Err(Record::new(
@@ -74,6 +75,14 @@ fn translate_unguarded(
             "ShExML has no base IRI: base_iri is ignored".to_string(),
         ));
     }
+    if translator == Translator::Legacy && options.language != Language::R2rml {
+        warnings.push(Record::new(
+            Kind::Request,
+            "at-risk",
+            "the legacy translators are at risk: a minor release removes              them once each language has a canonical pipeline"
+                .to_string(),
+        ));
+    }
     let invalid_mapping = |err: Box<dyn std::error::Error>| {
         vec![Record::from_error(
             Kind::Mapping,
@@ -82,7 +91,7 @@ fn translate_unguarded(
         )]
     };
     let plan = match options.language {
-        Language::RmlKgc if options.translator == Translator::Canonical => {
+        Language::RmlKgc if translator == Translator::Canonical => {
             check_turtle(mapping).and_then(|document_base| {
                 translator_kgc::translate(
                     mapping,
@@ -217,13 +226,14 @@ mod tests {
     #[test]
     fn the_base_iri_option_replaces_the_base_directive() {
         let plan = plan_json(KGC, json!({"language": "rml-kgc"}));
-        assert!(plan.contains(r#""base_iri":"http://example.com/base/""#));
+        assert!(plan.contains(r#""base":"http://example.com/base/""#));
         let plan = plan_json(
             KGC,
             json!({"language": "rml-kgc", "base_iri": "http://other.org/"}),
         );
-        assert!(plan.contains(r#""base_iri":"http://other.org/""#), "{plan}");
-        assert!(!plan.contains("http://example.com/base/"));
+        assert!(plan.contains(r#""base":"http://other.org/""#), "{plan}");
+        // the origins still name the triples maps by their IRIs under @base
+        assert!(!plan.contains(r#""base":"http://example.com/base/""#));
     }
 
     #[test]
@@ -273,10 +283,10 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(plan["version"], algemaploom_plan::VERSION);
-        assert_eq!(plan["nodes"][1]["operator"]["type"], "Source");
+        assert_eq!(plan["nodes"][1]["operator"]["type"], "Read");
 
         let options = Options {
-            translator: Translator::Canonical,
+            translator: Some(Translator::Canonical),
             ..Options::new(Language::RmlIo)
         };
         let errors = translate(KGC, &options).unwrap_err();
@@ -287,7 +297,7 @@ mod tests {
     fn a_canonical_translation_error_has_its_origin() {
         let mapping = KGC.replace("{Name}", "{Name");
         let options = Options {
-            translator: Translator::Canonical,
+            translator: Some(Translator::Canonical),
             ..Options::new(Language::RmlKgc)
         };
         let errors = translate(&mapping, &options).unwrap_err();

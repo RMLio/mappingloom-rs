@@ -96,7 +96,8 @@ public class TranslatorTest
         assertTrue(out.contains("ExtendOp_2"));
         assertTrue(out.contains("Serialize_3"));
         assertTrue(out.contains("Sink_4"));
-        assertEquals(List.of(), translation.warnings());
+        // the RML.io translator is a legacy one, at risk
+        assertEquals(List.of("at-risk"), translation.warnings().stream().map(ErrorRecord::code).toList());
     }
 
     @Test

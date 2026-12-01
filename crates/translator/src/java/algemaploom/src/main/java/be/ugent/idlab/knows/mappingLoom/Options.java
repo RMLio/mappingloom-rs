@@ -11,7 +11,9 @@ import org.json.JSONObject;
  * @param baseIri    The base IRI of every triples map without {@code rml:baseIRI}, or null for the mapping's
  *                   {@code @base}.
  * @param optimizer  Switches optimizer rules on or off by their id; a rule without a toggle takes its default.
- * @param translator The translator of an {@code rml-kgc} mapping: {@code legacy} or {@code canonical}.
+ * @param translator The translator of an {@code rml-kgc} mapping, {@code canonical} or {@code legacy} (at risk), or
+ *                   null for the language's default: the canonical pipeline for {@code rml-kgc}, the legacy
+ *                   translator for the others.
  */
 public record Options(String language, String baseIri, Map<String, Boolean> optimizer, String translator) {
 	public Options {
@@ -19,11 +21,11 @@ public record Options(String language, String baseIri, Map<String, Boolean> opti
 	}
 
 	/**
-	 * The options of a language, with the mapping's {@code @base}, the default optimizer rules and the legacy
-	 * translator.
+	 * The options of a language, with the mapping's {@code @base}, the default optimizer rules and the language's
+	 * default translator.
 	 */
 	public Options(String language) {
-		this(language, null, Map.of(), "legacy");
+		this(language, null, Map.of(), null);
 	}
 
 	public Options withBaseIri(String baseIri) {
@@ -35,8 +37,10 @@ public record Options(String language, String baseIri, Map<String, Boolean> opti
 	}
 
 	String toJson() {
-		JSONObject json = new JSONObject().put("language", language).put("optimizer", optimizer)
-				.put("translator", translator);
+		JSONObject json = new JSONObject().put("language", language).put("optimizer", optimizer);
+		if (translator != null) {
+			json.put("translator", translator);
+		}
 		if (baseIri != null) {
 			json.put("base_iri", baseIri);
 		}

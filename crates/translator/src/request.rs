@@ -29,16 +29,17 @@ pub struct Options {
     /// toggle takes its default.
     #[serde(default)]
     pub optimizer: BTreeMap<String, bool>,
+    /// The translator of an `rml-kgc` mapping; by default the canonical
+    /// pipeline, and for the other languages their legacy translators.
     #[serde(default)]
-    pub translator: Translator,
+    pub translator: Option<Translator>,
 }
 
 /// Which translator an RML-KGC mapping takes.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Translator {
-    /// `translator_new_rml`.
-    #[default]
+    /// `translator_new_rml`, at risk: it is removed in a minor release.
     Legacy,
     /// The canonical pipeline: normalize, translate, optimize.
     Canonical,
@@ -50,8 +51,18 @@ impl Options {
             language,
             base_iri: None,
             optimizer: BTreeMap::new(),
-            translator: Translator::Legacy,
+            translator: None,
         }
+    }
+
+    /// The translator the request takes: the one it names, or else the
+    /// canonical pipeline for `rml-kgc` and the legacy translator of every
+    /// other language, which has no canonical one yet.
+    pub fn translator(&self) -> Translator {
+        self.translator.unwrap_or(match self.language {
+            Language::RmlKgc => Translator::Canonical,
+            _ => Translator::Legacy,
+        })
     }
 
     /// Reads the options object. An unknown key or value is a request error,
@@ -91,9 +102,24 @@ mod tests {
                 language: Language::RmlKgc,
                 base_iri: Some("http://example.com/".to_string()),
                 optimizer: BTreeMap::from([("R1".to_string(), false)]),
-                translator: Translator::Canonical,
+                translator: Some(Translator::Canonical),
             }
         );
+    }
+
+    #[test]
+    fn rml_kgc_takes_the_canonical_translator_by_default() {
+        let kgc = Options::new(Language::RmlKgc);
+        assert_eq!(kgc.translator(), Translator::Canonical);
+        assert_eq!(
+            Options::new(Language::RmlIo).translator(),
+            Translator::Legacy
+        );
+        let legacy = Options {
+            translator: Some(Translator::Legacy),
+            ..kgc
+        };
+        assert_eq!(legacy.translator(), Translator::Legacy);
     }
 
     #[test]
