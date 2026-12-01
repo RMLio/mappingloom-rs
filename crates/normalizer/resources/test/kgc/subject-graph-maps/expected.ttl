@@ -7,3 +7,12 @@ ex:TM rml:subjectMap [ rml:template "s/{a}" ] ;
   rml:predicateObjectMap [
       rml:predicateMap ex:P ; rml:objectMap ex:O ; rml:graphMap ex:G
     ] .
+
+ex:Lone rml:subjectMap [ rml:template "l/{a}" ; rml:graphMap ex:G ] .
+
+ex:Shares rml:subjectMap ex:Shared ;
+  rml:predicateObjectMap [
+      rml:predicateMap ex:P ; rml:objectMap ex:O ; rml:graphMap ex:G
+    ] .
+ex:Shared rml:template "x/{a}" ; rml:graphMap ex:G .
+ex:Alone rml:subjectMap ex:Shared .

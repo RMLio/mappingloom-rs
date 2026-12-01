@@ -1,9 +1,9 @@
 //! Algorithm 1: the branch of one normalized triples map.
 
 use algemaploom_plan::{
-    Expression, ExtendOp, ExtendPair, InputRole, JoinKind, JoinOp, JoinPair,
-    Nest, NodeIndex, Operator, Plan, Position, ProjectOp, QuadPattern,
-    RenameOp, RenamePair, SerializerOp, TargetOp,
+    CollectionPattern, Expression, ExtendOp, ExtendPair, InputRole, JoinKind,
+    JoinOp, JoinPair, Nest, NodeIndex, Operator, Plan, Position, ProjectOp,
+    QuadPattern, RenameOp, RenamePair, SerializerOp, TargetOp,
 };
 use oxigraph::model::NamedOrBlankNodeRef;
 
@@ -71,21 +71,30 @@ impl Branch {
                 object
             }
         };
-        // Algorithm 1 projects onto the attributes of the quad pattern.
-        let pattern = &self.serializer.patterns[0];
-        let attributes = [
-            Some(&pattern.subject),
-            Some(&pattern.predicate),
-            Some(&pattern.object),
-            pattern.graph.as_ref(),
-        ]
-        .into_iter()
-        .flatten()
-        .filter_map(|position| match position {
-            Position::Attribute { attribute } => Some(attribute.clone()),
-            Position::Constant { .. } => None,
-        })
-        .collect();
+        // Algorithm 1 projects onto the attributes of the patterns.
+        let quads = self.serializer.patterns.iter().flat_map(|pattern| {
+            [
+                Some(&pattern.subject),
+                Some(&pattern.predicate),
+                Some(&pattern.object),
+                pattern.graph.as_ref(),
+            ]
+        });
+        let collections =
+            self.serializer.collections.iter().flat_map(|pattern| {
+                [Some(&pattern.subject), pattern.graph.as_ref()]
+            });
+        let mut attributes: Vec<String> = quads
+            .chain(collections)
+            .flatten()
+            .filter_map(|position| match position {
+                Position::Attribute { attribute } => Some(attribute.clone()),
+                Position::Constant { .. } => None,
+            })
+            .collect();
+        // Each collection pattern has the same subject.
+        let mut seen = std::collections::HashSet::new();
+        attributes.retain(|attribute| seen.insert(attribute.clone()));
         let project =
             plan.add(Operator::Project(ProjectOp { attributes }), vec![]);
         let serializer =
@@ -189,12 +198,9 @@ pub fn subject_map<'a>(
     }
 }
 
-/// Checks the subject map and the source of a triples map without
-/// predicate-object maps, which gives no branch, so that a feature they use,
-/// or an error in a logical view, is reported rather than dropped.
-/// A gather map as the subject map of a triples map that has no
-/// predicate-object maps at all, not even in its copies, is *unsupported*:
-/// RMLTC-CC-0004-SM2 expects its collections, which reach no quad.
+/// Checks the subject map, its graph maps and the source of a triples map
+/// without predicate-object maps that gives no branch, so that a feature
+/// they use, or an error in a logical view, is reported rather than dropped.
 pub fn check_subject_map(
     mapping: &Mapping,
     triples_map: NamedOrBlankNodeRef<'_>,
@@ -202,21 +208,48 @@ pub fn check_subject_map(
     let map = subject_map(mapping, triples_map)?;
     let mut context = Context::new(base_iri(mapping, triples_map), "");
     expression(mapping, map, Role::Subject, &mut context)?;
-    if mapping.object(map, vocab::GATHER).is_some()
-        && !mapping.has_copies(triples_map)
-    {
-        return Err(Error::new(
-            ErrorKind::Unsupported,
-            "feature",
-            "a gather map as the subject map of a triples map without \
-             predicate-object maps is not translated"
-                .into(),
-        )
-        .at(mapping.origin(map)));
+    for graph_map in graph_maps(mapping, map)? {
+        expression(mapping, graph_map, Role::Graph, &mut context)?;
     }
     Logical::new(mapping, triples_map)?
         .source(mapping, &context.queries)
         .map(|_| ())
+}
+
+/// Whether a triples map without predicate-object maps, not even in its
+/// copies, has a gather map as subject map, whose collections it generates.
+pub fn has_collections(
+    mapping: &Mapping,
+    triples_map: NamedOrBlankNodeRef<'_>,
+) -> bool {
+    subject_map(mapping, triples_map)
+        .is_ok_and(|map| mapping.object(map, vocab::GATHER).is_some())
+        && !mapping.has_copies(triples_map)
+}
+
+/// The graph maps of a subject map, which only a triples map without
+/// predicate-object maps keeps in the normal form, sorted, since the normal
+/// form has no order.
+fn graph_maps<'a>(
+    mapping: &'a Mapping,
+    map: NamedOrBlankNodeRef<'a>,
+) -> Result<Vec<NamedOrBlankNodeRef<'a>>, Error> {
+    let mut graph_maps = mapping
+        .objects(map, vocab::GRAPH_MAP)
+        .into_iter()
+        .map(|graph_map| {
+            as_node(graph_map).ok_or_else(|| {
+                Error::new(
+                    ErrorKind::Mapping,
+                    "graph-map",
+                    "a graph map is a node".into(),
+                )
+                .at(mapping.origin(map))
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    graph_maps.sort_by_cached_key(|graph_map| mapping.origin(*graph_map));
+    Ok(graph_maps)
 }
 
 /// Translates a normalized triples map: one subject map and one
@@ -336,6 +369,160 @@ pub fn translate(
         }
         None => None,
     };
+    let tail = tail(
+        mapping,
+        context,
+        logical,
+        errors,
+        join.as_ref(),
+        &pom_origin,
+    )?;
+    let attribute = |name: &str| Position::Attribute {
+        attribute: name.into(),
+    };
+    let pattern = QuadPattern {
+        subject: attribute("subject"),
+        predicate: attribute("predicate"),
+        object: attribute("object"),
+        graph: graph_map.map(|_| attribute("graph")),
+        origin: vec![tm_origin.clone(), pom_origin],
+    };
+    Ok(Branch {
+        source: tail.source,
+        source_origin: tail.source_origin,
+        nest_keys: tail.nest_keys,
+        nests: tail.nests,
+        extend: ExtendOp { pairs },
+        join,
+        serializer: SerializerOp {
+            patterns: vec![pattern],
+            collections: vec![],
+        },
+        origin: vec![tm_origin],
+        targets: tail.targets,
+    })
+}
+
+/// Translates a triples map without predicate-object maps, not even in its
+/// copies, whose subject map is a gather map: its collections reach the
+/// Target without a triple, in the graphs of the subject map's graph maps, or
+/// else in the default graph, as RMLTC-CC-0004-SM2 expects although RML-Core
+/// gives such a triples map no triples.
+pub fn collections(
+    mapping: &Mapping,
+    triples_map: NamedOrBlankNodeRef<'_>,
+) -> Result<Branch, Vec<Error>> {
+    let tm_origin = mapping.origin(triples_map);
+    let map = subject_map(mapping, triples_map).map_err(|e| vec![e])?;
+    let map_origin = mapping.origin(map);
+    let graph_maps = graph_maps(mapping, map).map_err(|e| vec![e])?;
+    let (mut context, logical) = context(mapping, triples_map, "");
+    let mut pairs = Vec::new();
+    let mut errors = Vec::new();
+    let mut origin = vec![tm_origin.clone(), map_origin.clone()];
+    // A shortcut's term map has its holder as origin.
+    origin.dedup();
+    match expression(mapping, map, Role::Subject, &mut context) {
+        Ok(expression) => pairs.push(ExtendPair {
+            attribute: "subject".into(),
+            expression,
+            origin: origin.clone(),
+        }),
+        Err(error) => errors.push(error),
+    }
+    // One collection pattern per graph, with its graph map as origin: graph
+    // maps with equal expressions bind one attribute, and a constant default
+    // graph is the absent graph of a pattern, as no graph map is.
+    let mut graphs: Vec<(Option<String>, Option<String>)> = Vec::new();
+    let mut bound: Vec<(Expression, String)> = Vec::new();
+    for graph_map in graph_maps {
+        let graph_origin = mapping.origin(graph_map);
+        let graph =
+            match expression(mapping, graph_map, Role::Graph, &mut context) {
+                Ok(_)
+                    if mapping.object(graph_map, vocab::CONSTANT)
+                        == Some(vocab::DEFAULT_GRAPH.into()) =>
+                {
+                    None
+                }
+                Ok(expression) => {
+                    match bound.iter().find(|(known, _)| *known == expression) {
+                        Some((_, attribute)) => Some(attribute.clone()),
+                        None => {
+                            let attribute = format!("graph:{}", bound.len());
+                            pairs.push(ExtendPair {
+                                attribute: attribute.clone(),
+                                expression: expression.clone(),
+                                origin: vec![
+                                    tm_origin.clone(),
+                                    graph_origin.clone(),
+                                ],
+                            });
+                            bound.push((expression, attribute.clone()));
+                            Some(attribute)
+                        }
+                    }
+                }
+                Err(error) => {
+                    errors.push(error);
+                    continue;
+                }
+            };
+        if graphs.iter().all(|(known, _)| *known != graph) {
+            graphs.push((graph, Some(graph_origin)));
+        }
+    }
+    if graphs.is_empty() {
+        graphs.push((None, None));
+    }
+    let tail = tail(mapping, context, logical, errors, None, &map_origin)?;
+    let attribute = |name: String| Position::Attribute { attribute: name };
+    let collections = graphs
+        .into_iter()
+        .map(|(graph, graph_origin)| CollectionPattern {
+            subject: attribute("subject".into()),
+            graph: graph.map(attribute),
+            origin: origin.iter().cloned().chain(graph_origin).collect(),
+        })
+        .collect();
+    Ok(Branch {
+        source: tail.source,
+        source_origin: tail.source_origin,
+        nest_keys: tail.nest_keys,
+        nests: tail.nests,
+        extend: ExtendOp { pairs },
+        join: None,
+        serializer: SerializerOp {
+            patterns: vec![],
+            collections,
+        },
+        origin: vec![tm_origin],
+        targets: tail.targets,
+    })
+}
+
+/// What a branch reads and where it writes, once its term maps are read:
+/// its source, the Nest Joins of the referencing members of its gather maps,
+/// and the Targets of its term maps.
+struct Tail {
+    source: Source,
+    source_origin: Vec<String>,
+    nest_keys: ExtendOp,
+    nests: Vec<Join>,
+    targets: Vec<TargetOp>,
+}
+
+/// The [`Tail`] of a branch whose term maps `context` read, with the errors
+/// found so far; `join` is the branch's referencing object map, and a join
+/// over a stream is reported at `origin`.
+fn tail(
+    mapping: &Mapping,
+    mut context: Context,
+    logical: Result<Logical<'_>, Error>,
+    mut errors: Vec<Error>,
+    join: Option<&(Join, ExtendOp)>,
+    origin: &str,
+) -> Result<Tail, Vec<Error>> {
     // Each referencing member of a gather map gets a Nest Join, whose child
     // keys an Extend before it binds.
     let mut nest_keys = Vec::new();
@@ -398,7 +585,7 @@ pub fn translate(
     let unbounded = |join: &Join| {
         !source.read.access.bounded() || !join.source.read.access.bounded()
     };
-    if join.as_ref().is_some_and(|(join, _)| unbounded(join))
+    if join.is_some_and(|(join, _)| unbounded(join))
         || nests.iter().any(unbounded)
     {
         return Err(vec![Error::new(
@@ -408,30 +595,13 @@ pub fn translate(
              joins of streams are deferred"
                 .into(),
         )
-        .at(pom_origin.clone())]);
+        .at(origin.to_string())]);
     }
-
-    let attribute = |name: &str| Position::Attribute {
-        attribute: name.into(),
-    };
-    let pattern = QuadPattern {
-        subject: attribute("subject"),
-        predicate: attribute("predicate"),
-        object: attribute("object"),
-        graph: graph_map.map(|_| attribute("graph")),
-        origin: vec![tm_origin.clone(), pom_origin],
-    };
-    Ok(Branch {
+    Ok(Tail {
         source,
         source_origin,
         nest_keys: ExtendOp { pairs: nest_keys },
         nests,
-        extend: ExtendOp { pairs },
-        join,
-        serializer: SerializerOp {
-            patterns: vec![pattern],
-        },
-        origin: vec![tm_origin],
         targets,
     })
 }

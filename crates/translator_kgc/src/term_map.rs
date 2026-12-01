@@ -86,9 +86,10 @@ impl Context {
     }
 }
 
-/// The RML properties of a term map that the translator reads; any other is
-/// reported unsupported, so that none is dropped silently.
-const KNOWN: &[NamedNodeRef<'static>] = &[
+/// The RML properties of a subject map that the translator reads, the last
+/// its graph maps, which a subject map keeps only in a triples map without
+/// predicate-object maps, which reads them itself.
+const SUBJECT_KNOWN: &[NamedNodeRef<'static>] = &[
     vocab::CONSTANT,
     vocab::REFERENCE,
     vocab::TEMPLATE,
@@ -103,7 +104,15 @@ const KNOWN: &[NamedNodeRef<'static>] = &[
     vocab::GATHER_AS,
     vocab::STRATEGY,
     vocab::ALLOW_EMPTY_LIST_AND_CONTAINER,
+    vocab::GRAPH_MAP,
 ];
+
+/// The RML properties of a term map that the translator reads; any other is
+/// reported unsupported, so that none is dropped silently.
+const KNOWN: &[NamedNodeRef<'static>] = match SUBJECT_KNOWN.split_last() {
+    Some((_, known)) => known,
+    None => &[],
+};
 
 /// The properties of a gather map besides its members.
 const GATHER_OPTIONS: [NamedNodeRef<'static>; 3] = [
@@ -147,8 +156,13 @@ pub fn expression(
     };
     let mapping_error =
         |code, message: String| error(ErrorKind::Mapping, code, message);
+    let known = if role == Role::Subject {
+        SUBJECT_KNOWN
+    } else {
+        KNOWN
+    };
     mapping
-        .only_known_properties(map, KNOWN)
+        .only_known_properties(map, known)
         .map_err(|message| error(ErrorKind::Unsupported, "feature", message))?;
     for target in mapping.objects(map, vocab::LOGICAL_TARGET) {
         // a join condition's maps are expression maps, which have no target

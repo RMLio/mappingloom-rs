@@ -13,10 +13,10 @@ pub use expression::{
     CollectionKind, Encoding, Expression, Parameter, Piece, Strategy, Term,
 };
 pub use operator::{
-    Access, Compression, Dialect, ExtendOp, ExtendPair, Field, IterateOp,
-    JoinKind, JoinOp, JoinPair, Namespace, Nest, NumberOp, Operator, Position,
-    ProjectOp, QuadPattern, ReadOp, RenameOp, RenamePair, Root, SerializerOp,
-    TargetAccess, TargetDescription, TargetOp, DOCUMENT,
+    Access, CollectionPattern, Compression, Dialect, ExtendOp, ExtendPair,
+    Field, IterateOp, JoinKind, JoinOp, JoinPair, Namespace, Nest, NumberOp,
+    Operator, Position, ProjectOp, QuadPattern, ReadOp, RenameOp, RenamePair,
+    Root, SerializerOp, TargetAccess, TargetDescription, TargetOp, DOCUMENT,
 };
 pub use plan::{Edge, InputRole, Node, NodeIndex, Plan, PlanDocument};
 

@@ -9,6 +9,8 @@
 //! a Project
 //! and a Serializer, which writes to the Targets of the triples map's logical
 //! targets, or else to the default Target.
+//! A triples map without predicate-object maps whose subject map is a gather
+//! map becomes a branch whose Serializer writes its collections only.
 
 mod mapping;
 mod source;
@@ -108,9 +110,16 @@ pub fn translate(
         }
     }
     for triples_map in mapping.triples_maps_without_pom() {
-        errors.extend(
-            triples_map::check_subject_map(&mapping, triples_map).err(),
-        );
+        if triples_map::has_collections(&mapping, triples_map) {
+            match triples_map::collections(&mapping, triples_map) {
+                Ok(branch) => branches.push(branch),
+                Err(found) => errors.extend(found),
+            }
+        } else {
+            errors.extend(
+                triples_map::check_subject_map(&mapping, triples_map).err(),
+            );
+        }
     }
     // A logical view that no triples map reads is checked too
     // (RMLLVTC0008d); the errors of one that is read are reported once.

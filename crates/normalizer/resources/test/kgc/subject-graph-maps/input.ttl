@@ -9,3 +9,15 @@ ex:TM rml:subjectMap [ rml:template "s/{a}" ; rml:graphMap ex:G ] ;
   rml:predicateObjectMap [
       rml:predicateMap ex:P ; rml:objectMap ex:O ; rml:graphMap ex:G
     ] .
+
+# A triples map without predicate-object maps keeps them, as the graphs of
+# the collections of a gather subject map; so does a subject map that it
+# shares with a triples map that has predicate-object maps.
+ex:Lone rml:subjectMap [ rml:template "l/{a}" ; rml:graphMap ex:G ] .
+
+ex:Shares rml:subjectMap ex:Shared ;
+  rml:predicateObjectMap [
+      rml:predicateMap ex:P ; rml:objectMap ex:O ; rml:graphMap ex:G
+    ] .
+ex:Shared rml:template "x/{a}" ; rml:graphMap ex:G .
+ex:Alone rml:subjectMap ex:Shared .

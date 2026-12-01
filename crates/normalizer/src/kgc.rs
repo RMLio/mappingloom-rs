@@ -196,11 +196,20 @@ WHERE {
         id: "subject-graph-maps",
         description: "Remove the graph maps of subject maps, which \
                       3-split-predicate-object-maps gave every \
-                      predicate-object map",
+                      predicate-object map, except those of a subject map \
+                      of a triples map without predicate-object maps: they \
+                      are the graphs of a gather subject map's collections",
         action: update!(
             "
 DELETE { ?sm rml:graphMap ?gm }
-WHERE { ?tm rml:subjectMap ?sm . ?sm rml:graphMap ?gm }"
+WHERE {
+    ?tm rml:subjectMap ?sm .
+    ?sm rml:graphMap ?gm .
+    FILTER NOT EXISTS {
+        ?lone rml:subjectMap ?sm .
+        FILTER NOT EXISTS { ?lone rml:predicateObjectMap ?pom }
+    }
+}"
         ),
     },
     Rule {

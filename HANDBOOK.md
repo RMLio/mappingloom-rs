@@ -183,7 +183,7 @@ underlying messages, outermost first). The kinds and their codes:
 | syntax | `invalid-shexml` | the mapping is not valid ShExML |
 | mapping | `invalid-mapping` | a legacy translator rejected the mapping; its messages are the causes |
 | mapping | `subject-maps`, `predicate-object-map`, `expressions`, `invalid-template`, `invalid-constant`, `constant-blank-node`, `invalid-term-type`, `no-expression`, `invalid-reference`, `datatype-and-language`, `datatype-or-language-without-literal`, `reference-without-logical-source`, `parent-triples-map`, `join-condition`, `logical-target`, `source`, `target`, `function`, `condition`, `gather`, `view`, `view-key`, `field`, `field-name`, `field-cycle` | the canonical translator rejected the mapping; the record's `origin` is the term map, triples map, logical view or field |
-| unsupported | `feature`, `source`, `target`, `function`, `view`, `field`, `unbounded-index`, `unbounded-join` | the canonical translator doesn't translate a star map, MQTT source, target other than a file path, non-constant function, parameter or return map, a gather map other than a subject, predicate, object map or member, a gather subject map of a triples map without predicate-object maps, a join with a parent whose subject map is a gather map, or, over a Kafka or WebSocket source, the `#` of a view on a view, a view join or a join yet |
+| unsupported | `feature`, `source`, `target`, `function`, `view`, `field`, `unbounded-index`, `unbounded-join` | the canonical translator doesn't translate a star map, MQTT source, target other than a file path, non-constant function, parameter or return map, a gather map other than a subject, predicate, object map or member, a join with a parent whose subject map is a gather map, or, over a Kafka or WebSocket source, the `#` of a view on a view, a view join or a join yet |
 | unsupported | `unsupported-language` | the language has no translator yet (`r2rml`) |
 | internal | `panic` | the translator panicked |
 | internal | `normalizer` | the normalizer failed on a valid Turtle document |
@@ -219,7 +219,7 @@ rules, in order:
 | `1-classes` | each class of a subject map becomes a predicate-object map |
 | `same-source-joins` | a referencing object map without join condition over an effectively equal logical source, also as a gather map's member, takes the parent subject map's expression and term type |
 | `3-split-predicate-object-maps` | one predicate-object map per predicate map, object map and graph map, the subject map's graph maps included |
-| `subject-graph-maps` | removes the subject map's graph maps, which `3-split-predicate-object-maps` gave every predicate-object map |
+| `subject-graph-maps` | removes the subject map's graph maps, which `3-split-predicate-object-maps` gave every predicate-object map, unless a triples map without predicate-object maps uses the subject map: they are the graphs of its collections |
 | `base-iris` | every triples map gets an `rml:baseIRI`, by default the processor's |
 | `5-split-triples-maps` | one triples map per predicate-object map; the original keeps its logical source and subject map for the joins that name it |
 
@@ -311,7 +311,7 @@ An object map that `same-source-joins` inlined takes the base IRI and the fresh 
 A term map with an RML property that the translator doesn't read is an *unsupported* error,
 so that no feature is dropped silently
 (properties of other vocabularies are annotations);
-a triples map without predicate-object map gives no branch, but its subject map is checked too.
+a triples map without predicate-object map gives no branch, but its subject map and the subject map's graph maps are checked too.
 
 A gather map (RML-CC) is a `Gather` of its `rml:gatherAs`, its strategy and whether it allows an empty collection,
 in a subject, predicate or object map; RML-CC names no other position, so another one is *unsupported*.
@@ -332,9 +332,12 @@ and any other one gets a `Nest` Join before the Extend, which binds `nest:<n>` t
 and which the member reads as a `Reference`.
 The Nest's Left input is the branch's records, with an Extend of its child keys (`nest:<n>:key:<i>`) first,
 and its Right input the parent's source, renamed and extended as for a referencing object map, with the parent subject as `parent:subject`.
-A gather subject map of a triples map without predicate-object maps is *unsupported*,
-since its collections reach no quad (RMLTC-CC-0004-SM2, SM3, SM5),
-and so is a join with a parent whose subject map is a gather map.
+A triples map without predicate-object maps, also not in its copies, whose subject map is a gather map
+gives a branch whose Serializer has *collection patterns* (`collections`) and no quad pattern:
+an Extend binds `subject` and one `graph:<n>` per distinct graph map of the subject map,
+and each pattern writes the collections of the subject's gather values in one graph, the default one without graph maps,
+with no triple (RMLTC-CC-0004-SM2, SM3, SM5; RML-Core gives such a triples map no triples).
+A join with a parent whose subject map is a gather map is *unsupported*.
 
 Algorithms 1–3 give one attribute per query and one value per attribute,
 so a query that feeds two term maps correlates their values,

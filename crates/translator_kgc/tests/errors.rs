@@ -240,15 +240,23 @@ fn the_subject_map_of_a_triples_map_without_pom_is_checked() {
     );
 }
 
-/// RMLTC-CC-0004-SM2 expects the collections of such a gather map, which
-/// reach no quad.
+/// The graph maps of such a subject map are checked too: they are the graphs
+/// of a gather subject map's collections, and give nothing otherwise.
 #[test]
-fn a_gather_subject_map_without_pom_is_unsupported() {
+fn the_graph_maps_of_a_triples_map_without_pom_are_checked() {
     assert_eq!(
         subject_error_codes(
-            "[ rml:gather ( [ rml:reference \"a\" ] ) ; rml:gatherAs rdf:List ]"
+            "[ rml:template \"{a}\" ;
+               rml:graphMap [ rml:reference \"a\" ; rml:template \"{a}\" ] ]"
         ),
-        [(ErrorKind::Unsupported, "feature")]
+        [(ErrorKind::Mapping, "expressions")]
+    );
+    assert_eq!(
+        subject_error_codes(
+            "[ rml:gather ( [ rml:constant \"a\" ] ) ; rml:gatherAs rdf:List ;
+               rml:graphMap [ rml:reference \"a\" ; rml:template \"{a}\" ] ]"
+        ),
+        [(ErrorKind::Mapping, "expressions")]
     );
 }
 

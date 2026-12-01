@@ -108,6 +108,7 @@ fn core_plan_is_valid() {
                 graph: None,
                 origin: origin("http://example.com/base/pom"),
             }],
+            collections: vec![],
         }),
         vec![tm.into()],
     );

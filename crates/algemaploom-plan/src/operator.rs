@@ -292,9 +292,27 @@ pub struct JoinPair {
 
 /// Per tuple and pattern, one quad per combination of the four positions' lists;
 /// an absent position gives none.
+/// Per tuple and collection pattern, the gather values of its subject, in each
+/// of its graphs, reach the Target without a quad, which writes their auxiliary
+/// triples only.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct SerializerOp {
     pub patterns: Vec<QuadPattern>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub collections: Vec<CollectionPattern>,
+}
+
+/// The collections of a gather subject map whose triples map has no
+/// predicate-object maps: a subject and an optional graph, and no quad.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct CollectionPattern {
+    pub subject: Position,
+    /// Absent for the default graph.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub graph: Option<Position>,
+    /// The mapping nodes the pattern comes from.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub origin: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]

@@ -172,6 +172,36 @@
       ],
       "type": "string"
     },
+    "CollectionPattern": {
+      "description": "The collections of a gather subject map whose triples map has no\npredicate-object maps: a subject and an optional graph, and no quad.",
+      "properties": {
+        "graph": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Position"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Absent for the default graph."
+        },
+        "origin": {
+          "description": "The mapping nodes the pattern comes from.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "$ref": "#/$defs/Position"
+        }
+      },
+      "required": [
+        "subject"
+      ],
+      "type": "object"
+    },
     "Compression": {
       "enum": [
         "Gzip",
@@ -1212,8 +1242,14 @@
       "type": "string"
     },
     "SerializerOp": {
-      "description": "Per tuple and pattern, one quad per combination of the four positions' lists;\nan absent position gives none.",
+      "description": "Per tuple and pattern, one quad per combination of the four positions' lists;\nan absent position gives none.\nPer tuple and collection pattern, the gather values of its subject, in each\nof its graphs, reach the Target without a quad, which writes their auxiliary\ntriples only.",
       "properties": {
+        "collections": {
+          "items": {
+            "$ref": "#/$defs/CollectionPattern"
+          },
+          "type": "array"
+        },
         "patterns": {
           "items": {
             "$ref": "#/$defs/QuadPattern"

@@ -4,7 +4,8 @@
 @prefix ex: <http://example.com/> .
 
 # A gather map is an IRI with an expression, also a reference, and a blank
-# node without one; a member reads as an object map (RML-CC, provisional).
+# node without one; a member reads as an object map (RML-CC states no
+# default; RMLTC-CC-0001-List and RMLTC-CC-0002-List).
 ex:TM rml:subjectMap ex:SM ; rml:predicateObjectMap ex:POM .
 ex:SM rml:gather ( ex:Ref ) ; rml:gatherAs rdf:List .
 ex:POM rml:predicateMap ex:PM ;
