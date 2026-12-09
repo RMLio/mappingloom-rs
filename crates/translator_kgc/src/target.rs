@@ -104,11 +104,12 @@ fn describe(
 }
 
 /// A path without `.` segments, empty segments or a `..` that a segment
-/// before it cancels, so that two spellings of one file are one path; a
-/// leading `/` and the `..` that climb above the start are kept.
+/// before it cancels, with `/` for `\`, so that two spellings of one file
+/// are one path; a leading `/` and the `..` that climb above the start are
+/// kept, and a path with nothing left is `.`.
 fn normal_path(path: &str) -> String {
     let mut segments: Vec<&str> = Vec::new();
-    for segment in path.split('/') {
+    for segment in path.split(['/', '\\']) {
         match segment {
             "" | "." => {}
             ".." if segments.last().is_some_and(|last| *last != "..") => {
@@ -118,8 +119,10 @@ fn normal_path(path: &str) -> String {
         }
     }
     let joined = segments.join("/");
-    if path.starts_with('/') {
+    if path.starts_with(['/', '\\']) {
         format!("/{joined}")
+    } else if joined.is_empty() {
+        ".".into()
     } else {
         joined
     }
@@ -136,5 +139,7 @@ mod tests {
         assert_eq!(normal_path("out//dump.nq"), "out/dump.nq");
         assert_eq!(normal_path("../dump.nq"), "../dump.nq");
         assert_eq!(normal_path("/tmp/./dump.nq"), "/tmp/dump.nq");
+        assert_eq!(normal_path("out\\.\\dump.nq"), "out/dump.nq");
+        assert_eq!(normal_path("out/.."), ".");
     }
 }

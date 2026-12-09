@@ -111,14 +111,8 @@ fn add_join(plan: &mut Plan, left: NodeIndex, join: Join) -> NodeIndex {
     let parent = add_source(plan, join.source, join.source_origin);
     let rename = plan.add(Operator::Rename(join.rename), vec![]);
     plan.connect(parent, rename);
-    // A join without conditions has no keys to bind.
-    let right = if join.keys.pairs.is_empty() {
-        rename
-    } else {
-        let keys = plan.add(Operator::Extend(join.keys), vec![]);
-        plan.connect(rename, keys);
-        keys
-    };
+    let right = plan.add(Operator::Extend(join.keys), vec![]);
+    plan.connect(rename, right);
     let joined = plan.add(Operator::Join(join.join), join.origin);
     plan.connect_as(left, joined, InputRole::Left);
     plan.connect_as(right, joined, InputRole::Right);
@@ -626,8 +620,8 @@ struct ParentSide {
 /// and the parent subject map's expression,
 /// with the parent's base IRI and its fresh blank nodes indexed by the
 /// parent's iteration index (Algorithm 1).
-/// A join condition's maps are expression maps of any kind,
-/// and the Join compares their values by lexical form.
+/// A join condition's maps are expression maps of any kind, and the Join
+/// compares their values as SPARQL's `=` does (S5).
 fn parent_side(
     mapping: &Mapping,
     map: NamedOrBlankNodeRef<'_>,
@@ -708,6 +702,18 @@ fn parent_side(
                 errors.extend(parent.err());
             }
         }
+    }
+    // Over an effectively equal source, same-source-joins inlined the parent
+    // subject map; over another one, a join condition is required (S1, core
+    // joinconditions.md:62).
+    if mapping.objects(map, vocab::JOIN_CONDITION).is_empty() {
+        errors.push(mapping_error(
+            map,
+            "a referencing object map has a join condition unless every \
+             triples map that uses it reads a logical source effectively \
+             equal to its parent's"
+                .into(),
+        ));
     }
     // The parent's source is checked here only, if the parent has no
     // predicate-object map of its own.

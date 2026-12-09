@@ -241,7 +241,9 @@ pub struct NumberOp {
 
 /// Joins the tuples of its Left and Right inputs, whose schemas are disjoint.
 /// A pair holds for a Left tuple t and a Right tuple t′
-/// if some value of t's attribute and some value of t′'s have the same lexical form,
+/// if some value of t's attribute equals some value of t′'s
+/// as SPARQL's `=` finds them, on their natural datatypes
+/// (numbers by value across their datatypes, never a string and a number),
 /// so an absent attribute never matches;
 /// a tuple pair matches if every pair holds,
 /// so a Join without pairs gives the cartesian product.

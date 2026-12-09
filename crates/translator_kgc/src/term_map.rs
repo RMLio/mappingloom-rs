@@ -30,7 +30,7 @@ pub enum Role {
     Datatype,
     Language,
     /// A child or parent map of a join condition, whose values a Join
-    /// compares by lexical form.
+    /// compares as SPARQL's `=` does.
     Key,
     /// An input value map or a condition, whose values a function takes.
     Input,

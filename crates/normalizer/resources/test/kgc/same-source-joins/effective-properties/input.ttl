@@ -1,0 +1,21 @@
+@prefix rml: <http://w3id.org/rml/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix nf: <https://w3id.org/imec/knows/ns/rml/normal-form#> .
+@prefix ex: <http://example.com/> .
+
+# The two logical sources differ only in a label and a stated default.
+ex:TM1 rml:logicalSource [
+    rdfs:label "people" ; rml:iterator "$[*]" ;
+    rml:referenceFormulation rml:JSONPath ;
+    rml:source [
+        rml:root rml:MappingDirectory ; rml:path "a.json" ;
+        rml:encoding rml:UTF-8
+      ]
+  ] ;
+  rml:predicateObjectMap [ rml:objectMap ex:ROM ] .
+ex:ROM rml:parentTriplesMap ex:TM2 .
+ex:TM2 rml:logicalSource [
+    rml:iterator "$[*]" ; rml:referenceFormulation rml:JSONPath ;
+    rml:source [ rml:root rml:MappingDirectory ; rml:path "a.json" ]
+  ] ;
+  rml:subjectMap [ rml:reference "x" ] .

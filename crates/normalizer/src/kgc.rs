@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 
 use oxigraph::model::vocab::rdf;
 use oxigraph::model::{
-    GraphNameRef, NamedNodeRef, NamedOrBlankNode, QuadRef, Term,
+    GraphNameRef, NamedNodeRef, NamedOrBlankNode, QuadRef, Term, TermRef,
 };
 use oxigraph::store::Store;
 
@@ -287,9 +287,10 @@ WHERE {
 );
 
 /// Adds `ls1 nf:sameSource ls2` for every two distinct logical sources that
-/// are equal by value: the same description, ignoring `rdf:type`, compared
-/// recursively through blank nodes and described IRIs. The links are added
-/// after all comparisons, so they take no part in them.
+/// are equal by value: the same effective properties (core
+/// `joinconditions.md:68-70`), compared recursively through blank nodes and
+/// described IRIs. The links are added after all comparisons, so they take
+/// no part in them.
 fn link_equal_sources(store: &Store) -> NormalizerResult<()> {
     let logical_source =
         NamedNodeRef::new_unchecked("http://w3id.org/rml/logicalSource");
@@ -337,6 +338,35 @@ fn resource(term: &Term) -> Option<NamedOrBlankNode> {
         Term::BlankNode(node) => Some(node.clone().into()),
         _ => None,
     }
+}
+
+/// Whether a statement has an effect on the mapping (an effective property).
+// shortcut: of the defaults, only RML-IO's encoding, compression and root
+// are known; add others (CSVW dialects) when a case states one
+fn effective(predicate: NamedNodeRef<'_>, object: TermRef<'_>) -> bool {
+    const ANNOTATIONS: [&str; 3] = [
+        "http://www.w3.org/2000/01/rdf-schema#",
+        "http://purl.org/dc/terms/",
+        "http://www.w3.org/2004/02/skos/core#",
+    ];
+    const DEFAULTS: [(&str, &str); 3] = [
+        ("http://w3id.org/rml/encoding", "http://w3id.org/rml/UTF-8"),
+        (
+            "http://w3id.org/rml/compression",
+            "http://w3id.org/rml/none",
+        ),
+        (
+            "http://w3id.org/rml/root",
+            "http://w3id.org/rml/CurrentWorkingDirectory",
+        ),
+    ];
+    let iri = predicate.as_str();
+    predicate != rdf::TYPE
+        && !ANNOTATIONS.iter().any(|namespace| iri.starts_with(namespace))
+        && !DEFAULTS.iter().any(|(p, o)| {
+            iri == *p
+                && matches!(object, TermRef::NamedNode(node) if node.as_str() == *o)
+        })
 }
 
 /// Compares terms by value. Two terms are equal if they are the same term,
@@ -389,8 +419,9 @@ impl Comparison<'_> {
         Ok(true)
     }
 
-    /// The (predicate, object) pairs of a resource, without its `rdf:type`;
-    /// none for a literal.
+    /// The (predicate, object) pairs of a resource that have an effect on
+    /// the mapping: without its `rdf:type`, annotations (RDFS, Dublin Core,
+    /// SKOS) and properties that state their default; none for a literal.
     fn description(
         &mut self,
         term: &Term,
@@ -409,7 +440,9 @@ impl Comparison<'_> {
                     Some(GraphNameRef::DefaultGraph),
                 )
                 .filter(|quad| {
-                    quad.as_ref().map_or(true, |q| q.predicate != rdf::TYPE)
+                    quad.as_ref().map_or(true, |q| {
+                        effective(q.predicate.as_ref(), q.object.as_ref())
+                    })
                 })
                 .map(|quad| quad.map(|q| (q.predicate.into(), q.object)))
                 .collect::<Result<_, _>>()?,

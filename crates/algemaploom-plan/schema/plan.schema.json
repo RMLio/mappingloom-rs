@@ -730,7 +730,7 @@
       ]
     },
     "JoinOp": {
-      "description": "Joins the tuples of its Left and Right inputs, whose schemas are disjoint.\nA pair holds for a Left tuple t and a Right tuple t′\nif some value of t's attribute and some value of t′'s have the same lexical form,\nso an absent attribute never matches;\na tuple pair matches if every pair holds,\nso a Join without pairs gives the cartesian product.",
+      "description": "Joins the tuples of its Left and Right inputs, whose schemas are disjoint.\nA pair holds for a Left tuple t and a Right tuple t′\nif some value of t's attribute equals some value of t′'s\nas SPARQL's `=` finds them, on their natural datatypes\n(numbers by value across their datatypes, never a string and a number),\nso an absent attribute never matches;\na tuple pair matches if every pair holds,\nso a Join without pairs gives the cartesian product.",
       "properties": {
         "kind": {
           "$ref": "#/$defs/JoinKind"

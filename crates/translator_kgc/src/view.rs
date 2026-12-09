@@ -415,12 +415,10 @@ impl View {
                 .collect(),
         };
         let then = &mut parent.source.then;
-        if !rights.is_empty() {
-            then.push(Then::Operator(
-                Operator::Extend(ExtendOp { pairs: rights }),
-                join_origin.clone(),
-            ));
-        }
+        then.push(Then::Operator(
+            Operator::Extend(ExtendOp { pairs: rights }),
+            join_origin.clone(),
+        ));
         then.push(Then::Operator(
             Operator::Project(ProjectOp { attributes }),
             join_origin.clone(),
@@ -539,8 +537,8 @@ impl View {
     }
 }
 
-/// The child and parent map of each join condition of a view join, in the
-/// order of the conditions' origins.
+/// The child and parent map of each join condition of a view join, of which
+/// it has one or more, in the order of the conditions' origins.
 fn conditions<'m>(
     mapping: &'m Mapping,
     join: NamedOrBlankNodeRef<'m>,
@@ -582,6 +580,13 @@ fn conditions<'m>(
             mapping.origin(condition),
             map(vocab::CHILD_MAP)?,
             map(vocab::PARENT_MAP)?,
+        ));
+    }
+    // as a referencing object map over another logical source (S15)
+    if conditions.is_empty() {
+        return Err(error(
+            ErrorKind::Mapping,
+            "a view join has a join condition".into(),
         ));
     }
     conditions.sort_by(|(a, ..), (b, ..)| a.cmp(b));

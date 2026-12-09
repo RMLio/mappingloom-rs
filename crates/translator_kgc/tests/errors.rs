@@ -389,3 +389,50 @@ fn a_join_condition_has_one_child_map() {
         [(ErrorKind::Mapping, "join-condition")]
     );
 }
+
+/// RMLTC0008d-JSON: over a logical source that is not effectively equal to
+/// its parent's, a referencing object map has a join condition.
+#[test]
+fn a_join_over_another_source_has_a_join_condition() {
+    let mapping = "@prefix rml: <http://w3id.org/rml/> .
+        <http://example.com/parent>
+          rml:logicalSource [ rml:source [ a rml:FilePath ; rml:path \"p.csv\" ] ;
+            rml:referenceFormulation rml:CSV ] ;
+          rml:subjectMap [ rml:template \"p/{a}\" ] .
+        <http://example.com/child>
+          rml:logicalSource [ rml:source [ a rml:FilePath ; rml:path \"c.csv\" ] ;
+            rml:referenceFormulation rml:CSV ] ;
+          rml:subjectMap [ rml:template \"c/{a}\" ] ;
+          rml:predicateObjectMap [ rml:predicate <http://example.com/p> ;
+            rml:objectMap [
+              rml:parentTriplesMap <http://example.com/parent> ] ] .";
+    let errors = translate(mapping, None).expect_err("a mapping error");
+    assert_eq!(
+        errors.iter().map(|e| (e.kind, e.code)).collect::<Vec<_>>(),
+        [(ErrorKind::Mapping, "join-condition")]
+    );
+}
+
+/// A gather map's referencing member joins as a referencing object map does.
+#[test]
+fn a_gather_member_over_another_source_has_a_join_condition() {
+    let mapping = "@prefix rml: <http://w3id.org/rml/> .
+        @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+        <http://example.com/parent>
+          rml:logicalSource [ rml:source [ a rml:FilePath ; rml:path \"p.csv\" ] ;
+            rml:referenceFormulation rml:CSV ] ;
+          rml:subjectMap [ rml:template \"p/{a}\" ] .
+        <http://example.com/child>
+          rml:logicalSource [ rml:source [ a rml:FilePath ; rml:path \"c.csv\" ] ;
+            rml:referenceFormulation rml:CSV ] ;
+          rml:subjectMap [ rml:template \"c/{a}\" ] ;
+          rml:predicateObjectMap [ rml:predicate <http://example.com/p> ;
+            rml:objectMap [ rml:gather ( [
+                rml:parentTriplesMap <http://example.com/parent> ] ) ;
+              rml:gatherAs rdf:List ] ] .";
+    let errors = translate(mapping, None).expect_err("a mapping error");
+    assert_eq!(
+        errors.iter().map(|e| (e.kind, e.code)).collect::<Vec<_>>(),
+        [(ErrorKind::Mapping, "join-condition")]
+    );
+}

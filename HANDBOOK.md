@@ -229,7 +229,10 @@ graphs of each one only, and it removes the predicate-object maps it splits.
 `same-source-joins` inlines an object map only when every triples map that
 uses it, directly or through the gather maps of its subject, predicate and
 object maps, reads a logical source equal to its parent's: the same node, or
-one whose description is equal ignoring `rdf:type`. It links equal sources
+one with the same effective properties, which leave out `rdf:type`,
+annotations (RDFS, Dublin Core, SKOS) and a stated default (`rml:encoding
+rml:UTF-8`, `rml:compression rml:none`, `rml:root
+rml:CurrentWorkingDirectory`). It links equal sources
 with `nf:sameSource` while it runs and removes the links before it ends. A
 normalized triples map is a node with one `rml:predicateObjectMap`; a
 triples map without one produces no triples, and stays for the joins that
@@ -355,8 +358,9 @@ RML-KGC asks for more, and the plans differ from the paper in these points:
   any other brace or backslash makes the template invalid, a mapping error.
 - A language or datatype map gives one literal per tag or datatype.
 - A generated IRI that is not valid is a data error (core `output.md:131`).
-- Join keys compare by lexical form,
-  as RMLTC0030c needs (it joins the JSON number 100 with the constant `"100"`);
+- Join keys compare by their values, as SPARQL's `=` does:
+  numbers across their datatypes, a string never with a number,
+  so RMLTC0030c's constant `"100"` is adapted to the number 100;
   an absent key never matches,
   and a multi-valued key matches when any of its values does.
 - An empty string is a value;
@@ -387,23 +391,22 @@ an Extend on the Right side its parent map (`j<n>:parent:<i>`) and each of the j
 renamed with the join's prefix `j<n>:`; `n` numbers the joins of all views that one view reads, so their attributes never meet.
 A left join is a `LeftOuter` Join; the Join ranks each row's matches by the parent's iteration index (`j<n>:rank`),
 which is the index of the join's fields (RMLLVTC0006f) and part of the view's iteration index.
-A join's field with the name of a field of the view or of another join is a *mapping* error (RMLLVTC0009b, 0009c), as is a cycle through `rml:viewOn` and joins (RMLLVTC0008b, 0008c);
+A join's field with the name of a field of the view or of another join is a *mapping* error (RMLLVTC0009b, 0009c), as are a join without join condition (RMLLVTC0006i) and a cycle through `rml:viewOn` and joins (RMLLVTC0008b, 0008c);
 a view join over a Kafka or WebSocket source is *unsupported* (`unbounded-join`).
 Every logical view is checked, also one that no triples map reads (RMLLVTC0008d).
 A triples map without predicate-object map is checked with its source, so its view's errors are reported too.
 
 A referencing object map that `same-source-joins` left
-(one with join conditions, or over another logical source)
+(one with join conditions, or over another logical source, which then needs one)
 becomes a Join, as in Algorithm 1:
 the child's Extend binds the subject, predicate and graph and the child map of each join condition (`key:<i>`);
 the parent's source, with its attributes prefixed `parent:` (its queries by name, and by a Rename `#` and `document`, or a view's iteration index),
 and an Extend of the parent maps (`parent:key:<i>`) are its Right input;
-the Inner Join compares the keys pairwise, by lexical form,
+the Inner Join compares the keys pairwise, as SPARQL's `=` compares their values,
 and an Extend after it binds the object from the parent's subject map,
 with the parent's base IRI and its fresh blank nodes indexed by `parent:#`,
 so that they are the parent's own subjects.
 A join condition's maps are expression maps without term type.
-Without join conditions the Join has no pairs: the cartesian product of child and parent records.
 The normal form has no order,
 so the join conditions, the branches and the errors are sorted by content,
 which gives the same plan on every run.

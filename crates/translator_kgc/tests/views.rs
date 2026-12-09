@@ -192,3 +192,21 @@ fn a_view_join_of_a_stream_is_unsupported() {
         vec![(ErrorKind::Unsupported, "unbounded-join")]
     );
 }
+
+/// RMLLVTC0006i: a view join has a join condition, as a referencing object
+/// map over another logical source has.
+#[test]
+fn a_view_join_without_join_condition_is_a_mapping_error() {
+    let views = format!(
+        "{}
+{}
+:view rml:innerJoin [ rml:parentLogicalView :parent ;
+  rml:field [ rml:fieldName \"other\" ; rml:reference \"name\" ] ] .",
+        view("view", "source", "$.name"),
+        view("parent", "source", "$.name")
+    );
+    assert_eq!(
+        error_codes(&mapping(&views, "{other}")),
+        vec![(ErrorKind::Mapping, "view")]
+    );
+}
