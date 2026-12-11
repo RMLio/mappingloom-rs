@@ -136,6 +136,7 @@ fn every_term_map_error_is_reported() {
                  rml:logicalTarget [ rml:target [] ] ] ]"
         ),
         [
+            (ErrorKind::Mapping, "expression-without-logical-source"),
             (ErrorKind::Unsupported, "target"),
             (ErrorKind::Mapping, "invalid-template")
         ]
@@ -206,15 +207,48 @@ fn a_logical_target_is_a_node_on_a_term_map() {
 }
 
 #[test]
-fn a_term_map_has_at_most_one_condition() {
+fn a_condition_is_a_node() {
     assert_eq!(
         error_codes(
-            "[ rml:constant <http://example.com/s> ;
-               rml:condition [ rml:constant true ], [ rml:constant false ] ]",
+            "[ rml:constant <http://example.com/s> ; rml:condition true ]",
             "[ rml:predicate <http://example.com/p> ; rml:object 1 ]"
         ),
         [(ErrorKind::Mapping, "condition")]
     );
+}
+
+/// A template, even without braces, needs a logical source (RMLTC0032b).
+#[test]
+fn a_template_needs_a_logical_source() {
+    assert_eq!(
+        error_codes(
+            "[ rml:template \"http://example.com/s\" ]",
+            "[ rml:predicate <http://example.com/p> ; rml:object 1 ]"
+        ),
+        [(ErrorKind::Mapping, "expression-without-logical-source")]
+    );
+}
+
+/// Only a string constant of an object map takes a language map; an IRI or
+/// a typed constant doesn't.
+#[test]
+fn only_a_constant_string_takes_a_language_map() {
+    for constant in [
+        "<http://example.com/o>",
+        "\"1\"^^<http://www.w3.org/2001/XMLSchema#int>",
+    ] {
+        assert_eq!(
+            error_codes(
+                SUBJECT,
+                &format!(
+                    "[ rml:predicate <http://example.com/p> ;
+                       rml:objectMap [ rml:constant {constant} ;
+                         rml:languageMap [ rml:constant \"en\" ] ] ]"
+                )
+            ),
+            [(ErrorKind::Mapping, "datatype-or-language-without-literal")]
+        );
+    }
 }
 
 /// The error codes of a triples map with `subject` as subject map and no

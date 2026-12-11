@@ -59,6 +59,9 @@ pub struct Context {
     /// The referencing object maps among the members of gather maps,
     /// which a Nest Join gives their parent subjects.
     pub nests: Vec<NestMember>,
+    /// Whether a term map or a function input has a reference or a
+    /// template, which needs a logical source (rml-core RMLTC0032b).
+    pub reads_iteration: bool,
 }
 
 /// A referencing object map as a member of a gather map: the member, its
@@ -86,6 +89,7 @@ impl Context {
             targets: Vec::new(),
             index: vec![format!("{prefix}#")],
             nests: Vec::new(),
+            reads_iteration: false,
         }
     }
 
@@ -207,11 +211,12 @@ pub fn expression(
         }
         None => value(mapping, map, role, context)?,
     };
-    // A condition keeps the values once per true condition value (fnml IF).
-    match mapping.objects(map, vocab::CONDITION).as_slice() {
-        [] => Ok(value),
-        [condition] => {
-            let condition = as_node(*condition).ok_or_else(|| {
+    // A condition keeps the values once per true condition value (fnml IF);
+    // several conditions nest, so a value needs every condition to hold.
+    mapping.objects(map, vocab::CONDITION).into_iter().try_fold(
+        value,
+        |value, condition| {
+            let condition = as_node(condition).ok_or_else(|| {
                 mapping_error("condition", "a condition is a node".into())
             })?;
             Ok(Expression::If {
@@ -223,12 +228,8 @@ pub fn expression(
                 )?),
                 value: Box::new(value),
             })
-        }
-        _ => Err(mapping_error(
-            "condition",
-            "a term map has at most one condition".into(),
-        )),
-    }
+        },
+    )
 }
 
 /// The expression of a term map without its condition.
@@ -287,9 +288,22 @@ fn value(
             let term = constant_term(constant, role).map_err(|message| {
                 mapping_error("invalid-constant", message)
             })?;
-            return Ok(Expression::Constant { term });
+            let constant = Expression::Constant { term };
+            // A constant string takes its language or datatype map, as a
+            // reference does (`term_type` allows it in an object map only).
+            let maps = mapping.object(map, vocab::DATATYPE_MAP).is_some()
+                || mapping.object(map, vocab::LANGUAGE_MAP).is_some();
+            return if maps {
+                literal(mapping, map, constant, context)
+            } else {
+                Ok(constant)
+            };
         }
-        Some(value) => value,
+        Some(value) => {
+            // A function execution reads the iteration through its inputs.
+            context.reads_iteration |= value.0 != vocab::FUNCTION_EXECUTION;
+            value
+        }
         None if term_type == Some(vocab::BLANK_NODE) => {
             let key = match parent {
                 Some(parent) => fresh_key(
@@ -357,18 +371,7 @@ fn value(
         None => *inner,
         Some(t) if t == vocab::BLANK_NODE => Expression::BlankNode { inner },
         Some(t) if t == vocab::LITERAL => {
-            let mut sub_map = |property, role| {
-                mapping
-                    .node(map, property)
-                    .map(|map| expression(mapping, map, role, context))
-                    .transpose()
-                    .map(|expression| expression.map(Box::new))
-            };
-            Expression::Literal {
-                inner,
-                datatype: sub_map(vocab::DATATYPE_MAP, Role::Datatype)?,
-                language: sub_map(vocab::LANGUAGE_MAP, Role::Language)?,
-            }
+            literal(mapping, map, *inner, context)?
         }
         Some(t) => {
             let base = match parent {
@@ -655,15 +658,43 @@ fn term_type<'a>(
             "a term map can't have both a datatype and a language map".into(),
         ));
     }
-    if (datatype || language) && term_type != Some(vocab::LITERAL) {
+    // An object map's constant string takes its maps (rml-core RMLTC0032a).
+    let string_constant = role == Role::Object
+        && matches!(constant, Some(TermRef::Literal(literal))
+            if literal.language().is_none() && literal.datatype() == xsd::STRING);
+    if (datatype || language)
+        && term_type != Some(vocab::LITERAL)
+        && !string_constant
+    {
         return Err((
             "datatype-or-language-without-literal",
-            "only a term map with term type Literal has a datatype or \
-             language map"
+            "only a term map with term type Literal or an object map's \
+             constant string has a datatype or language map"
                 .into(),
         ));
     }
     Ok(term_type)
+}
+
+/// The literals of `inner`, with the datatype and language maps of `map`.
+fn literal(
+    mapping: &Mapping,
+    map: NamedOrBlankNodeRef<'_>,
+    inner: Expression,
+    context: &mut Context,
+) -> Result<Expression, Error> {
+    let mut sub_map = |property, role| {
+        mapping
+            .node(map, property)
+            .map(|map| expression(mapping, map, role, context))
+            .transpose()
+            .map(|expression| expression.map(Box::new))
+    };
+    Ok(Expression::Literal {
+        inner: Box::new(inner),
+        datatype: sub_map(vocab::DATATYPE_MAP, Role::Datatype)?,
+        language: sub_map(vocab::LANGUAGE_MAP, Role::Language)?,
+    })
 }
 
 /// The term of a constant in position `role`, or why it can't stand there.

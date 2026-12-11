@@ -1,8 +1,6 @@
 //! The Read and the Iterate of a triples map: its logical source and the
 //! fields of its queries (Algorithm 2), or a logical view.
 
-use std::collections::BTreeMap;
-
 use algemaploom_plan::{
     Access, Compression, Dialect, Field, IterateOp, JoinOp, Namespace,
     Operator, ReadOp, Root, DOCUMENT,
@@ -11,6 +9,7 @@ use oxigraph::model::vocab::rdf;
 use oxigraph::model::{NamedNodeRef, NamedOrBlankNodeRef, TermRef};
 
 use crate::mapping::{string, text, Mapping};
+use crate::term_map::Context;
 use crate::view::View;
 use crate::{vocab, Error, ErrorKind};
 
@@ -83,31 +82,33 @@ impl<'a> Logical<'a> {
     pub fn source(
         self,
         mapping: &Mapping,
-        queries: &BTreeMap<String, String>,
+        context: &Context,
     ) -> Result<(Source, Vec<String>), Error> {
         match self {
             Logical::Source(triples_map) => {
-                source(mapping, triples_map, queries)
+                source(mapping, triples_map, context)
             }
-            Logical::View(view) => view.source(queries),
+            Logical::View(view) => view.source(&context.queries),
         }
     }
 }
 
 /// The Read and Iterate of the logical source of `triples_map`, with one
-/// field per query. A triples map without logical source reads one record
-/// (K7).
+/// field per query of `context`. A triples map without logical source, whose
+/// term maps are constants, blank nodes without expression and function
+/// executions of those, reads one record (K7).
 fn source(
     mapping: &Mapping,
     triples_map: NamedOrBlankNodeRef<'_>,
-    queries: &BTreeMap<String, String>,
+    context: &Context,
 ) -> Result<(Source, Vec<String>), Error> {
+    let queries = &context.queries;
     let Some(node) = mapping.node(triples_map, vocab::LOGICAL_SOURCE) else {
-        if let Some(query) = queries.keys().next() {
+        if context.reads_iteration || !queries.is_empty() {
             return Err(Error::new(
                 ErrorKind::Mapping,
-                "reference-without-logical-source",
-                format!("{query} reads no logical source"),
+                "expression-without-logical-source",
+                "a reference or a template needs a logical source".into(),
             )
             .at(mapping.origin(triples_map)));
         }

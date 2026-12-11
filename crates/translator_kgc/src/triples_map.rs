@@ -206,7 +206,7 @@ pub fn check_subject_map(
         expression(mapping, graph_map, Role::Graph, &mut context)?;
     }
     Logical::new(mapping, triples_map)?
-        .source(mapping, &context.queries)
+        .source(mapping, &context)
         .map(|_| ())
 }
 
@@ -566,16 +566,15 @@ fn tail(
     targets.sort_by_cached_key(|target| format!("{target:?}"));
     // Two logical targets with equal descriptions are one Target.
     targets.dedup();
-    let (source, source_origin) = match logical
-        .and_then(|logical| logical.source(mapping, &context.queries))
-    {
-        Ok(source) if errors.is_empty() => source,
-        Ok(_) => return Err(errors),
-        Err(error) => {
-            errors.push(error);
-            return Err(errors);
-        }
-    };
+    let (source, source_origin) =
+        match logical.and_then(|logical| logical.source(mapping, &context)) {
+            Ok(source) if errors.is_empty() => source,
+            Ok(_) => return Err(errors),
+            Err(error) => {
+                errors.push(error);
+                return Err(errors);
+            }
+        };
     let unbounded = |join: &Join| {
         !source.read.access.bounded() || !join.source.read.access.bounded()
     };
@@ -717,8 +716,8 @@ fn parent_side(
     }
     // The parent's source is checked here only, if the parent has no
     // predicate-object map of its own.
-    let source = logical
-        .and_then(|logical| logical.source(mapping, &parent_context.queries));
+    let source =
+        logical.and_then(|logical| logical.source(mapping, &parent_context));
     let ((parent_map, object), (source, source_origin)) = match (object, source)
     {
         (Ok(object), Ok(source)) if errors.is_empty() => (object, source),

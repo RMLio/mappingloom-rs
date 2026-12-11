@@ -182,7 +182,7 @@ underlying messages, outermost first). The kinds and their codes:
 | syntax | `invalid-turtle` | the mapping is not valid Turtle; one record per error, with its location (`api` checks the syntax first; `translator_kgc` called directly reports it without location) |
 | syntax | `invalid-shexml` | the mapping is not valid ShExML |
 | mapping | `invalid-mapping` | a legacy translator rejected the mapping; its messages are the causes |
-| mapping | `subject-maps`, `predicate-object-map`, `expressions`, `invalid-template`, `invalid-constant`, `constant-blank-node`, `invalid-term-type`, `no-expression`, `invalid-reference`, `datatype-and-language`, `datatype-or-language-without-literal`, `reference-without-logical-source`, `parent-triples-map`, `join-condition`, `logical-target`, `source`, `target`, `function`, `condition`, `gather`, `view`, `view-key`, `field`, `field-name`, `field-cycle` | the canonical translator rejected the mapping; the record's `origin` is the term map, triples map, logical view or field |
+| mapping | `subject-maps`, `predicate-object-map`, `expressions`, `invalid-template`, `invalid-constant`, `constant-blank-node`, `invalid-term-type`, `no-expression`, `invalid-reference`, `datatype-and-language`, `datatype-or-language-without-literal`, `expression-without-logical-source`, `parent-triples-map`, `join-condition`, `logical-target`, `source`, `target`, `function`, `condition`, `gather`, `view`, `view-key`, `field`, `field-name`, `field-cycle` | the canonical translator rejected the mapping; the record's `origin` is the term map, triples map, logical view or field |
 | unsupported | `feature`, `source`, `target`, `function`, `view`, `field`, `unbounded-index`, `unbounded-join` | the canonical translator doesn't translate a star map, MQTT source, target other than a file path, non-constant function, parameter or return map, a gather map other than a subject, predicate, object map or member, a join with a parent whose subject map is a gather map, or, over a Kafka or WebSocket source, the `#` of a view on a view, a view join or a join yet |
 | unsupported | `unsupported-language` | the language has no translator yet (`r2rml`) |
 | internal | `panic` | the translator panicked |
@@ -301,6 +301,7 @@ Joins of streams are deferred,
 so a referencing object map whose child or parent reads Kafka or a WebSocket is *unsupported*.
 A term map is an expression (Algorithm 3):
 a constant is the complete term,
+and an object map's constant string with a language or datatype map a `Literal` of it with that map (rml-core RMLTC0032a, RMLTC0032d),
 a template keeps its pieces and the encoding of its term type (IRI-safe for IRI, URI-safe for URI, none otherwise),
 a term map with term type BlankNode and no expression is a fresh blank node keyed by the origins of its triples map and of the term map, so two triples maps that share the term map have their own nodes, and the copies of one share them,
 and the term type wraps the rest:
@@ -308,8 +309,9 @@ and the term type wraps the rest:
 A function-valued term map is a `Function` call of its constant function, return and parameters (RML-FNML), each map given once,
 each parameter with the expression of its input value map, which has no term type unless it states one;
 the function descriptions belong to the engine, which checks the function, its parameters and its return.
-A term map with an `rml:condition` is an `If`: its values once per true value of the condition,
-the IF of RML-FNML's condition shortcut, around the term map's own expression, so its term type stays.
+Each `rml:condition` of a term map is an `If` around the term map's own expression, so its term type stays:
+its values once per true value of the condition, the IF of RML-FNML's condition shortcut;
+several conditions nest, so a value needs every condition to hold (rml-fnml#98).
 An object map that `same-source-joins` inlined takes the base IRI and the fresh blank node key of its parent.
 A term map with an RML property that the translator doesn't read is an *unsupported* error,
 so that no feature is dropped silently
