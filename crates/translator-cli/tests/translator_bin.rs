@@ -117,8 +117,17 @@ fn a_file_resolves_its_relative_iris_against_its_own_iri() {
 "#,
     )
     .unwrap();
+    // the file's own IRI wins over the options' document_iri, which is for stdin
+    let options = dir.join("options.json");
+    std::fs::write(
+        &options,
+        r#"{"language": "rml-kgc", "document_iri": "http://other.org/m.ttl"}"#,
+    )
+    .unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_translator-bin"))
-        .args(["--language", "rml-kgc", "file"])
+        .arg("--options")
+        .arg(&options)
+        .arg("file")
         .arg(&mapping)
         .current_dir(&dir)
         .output()
@@ -127,6 +136,7 @@ fn a_file_resolves_its_relative_iris_against_its_own_iri() {
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     assert!(plan.contains("relative.ttl#tm"), "{plan}");
+    assert!(!plan.contains("other.org"), "{plan}");
 }
 
 #[test]

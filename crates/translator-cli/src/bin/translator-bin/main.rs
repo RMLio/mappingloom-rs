@@ -191,18 +191,28 @@ fn emit(
 }
 
 /// The absolute `file:` IRI of a file, which the translator resolves the
-/// mapping's relative IRIs against; `None` when the file has no canonical path.
+/// mapping's relative IRIs against, whatever `document_iri` the options give:
+/// that one is for stdin. `None` when the file has no canonical path.
 fn file_iri(path: &Path) -> Option<String> {
     let path = std::fs::canonicalize(path).ok()?;
-    // Windows canonical paths start with the `\\?\` prefix
-    let path = path
-        .to_str()?
-        .trim_start_matches(r"\\?\")
-        .replace('\\', "/");
+    Some(path_iri(path.to_str()?))
+}
+
+/// The `file:` IRI of a canonical path. A Windows canonical path starts with
+/// `\\?\`, or with `\\?\UNC\` for a network share, whose server is the
+/// IRI's authority.
+fn path_iri(path: &str) -> String {
+    let path = path.replace('\\', "/");
     let mut iri = String::from("file://");
-    if !path.starts_with('/') {
-        iri.push('/');
-    }
+    let path = if let Some(share) = path.strip_prefix("//?/UNC/") {
+        share
+    } else {
+        let path = path.strip_prefix("//?/").unwrap_or(&path);
+        if !path.starts_with('/') {
+            iri.push('/');
+        }
+        path
+    };
     for byte in path.bytes() {
         match byte {
             b'A'..=b'Z'
@@ -217,7 +227,7 @@ fn file_iri(path: &Path) -> Option<String> {
             _ => iri.push_str(&format!("%{byte:02X}")),
         }
     }
-    Some(iri)
+    iri
 }
 
 /// Translates one file and writes `<output_prefix>.json` and, for a legacy
@@ -237,10 +247,8 @@ fn translate_file(
         }
     };
     let options = Options {
-        document_iri: options
-            .document_iri
-            .clone()
-            .or_else(|| file_iri(file_path)),
+        document_iri: file_iri(file_path)
+            .or_else(|| options.document_iri.clone()),
         ..options.clone()
     };
     let result = translate(&mapping, &options);
@@ -270,4 +278,22 @@ fn translate_file(
         info!("Generated dot file: {}", dot_path.yellow());
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::path_iri;
+
+    #[test]
+    fn a_canonical_windows_path_is_a_file_iri() {
+        assert_eq!(
+            path_iri(r"\\?\C:\maps\a b.ttl"),
+            "file:///C:/maps/a%20b.ttl"
+        );
+        assert_eq!(
+            path_iri(r"\\?\UNC\server\share\m.ttl"),
+            "file://server/share/m.ttl"
+        );
+        assert_eq!(path_iri("/maps/m.ttl"), "file:///maps/m.ttl");
+    }
 }
