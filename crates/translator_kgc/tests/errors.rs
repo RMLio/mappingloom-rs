@@ -13,7 +13,7 @@ fn error_codes(subject: &str, pom: &str) -> Vec<(ErrorKind, &'static str)> {
         <http://example.com/tm> rml:subjectMap {subject} ;
           rml:predicateObjectMap {pom} ."
     );
-    translate(&mapping, Some("http://example.com/"))
+    translate(&mapping, Some("http://example.com/"), None)
         .expect_err("a mapping error")
         .iter()
         .map(|error| (error.kind, error.code))
@@ -259,7 +259,7 @@ fn subject_error_codes(subject: &str) -> Vec<(ErrorKind, &'static str)> {
         @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
         <http://example.com/tm> rml:subjectMap {subject} ."
     );
-    translate(&mapping, None)
+    translate(&mapping, None, None)
         .expect_err("an error")
         .iter()
         .map(|error| (error.kind, error.code))
@@ -402,7 +402,7 @@ fn a_join_with_a_gather_subject_map_is_unsupported() {
             rml:objectMap [ rml:gather ( [
                 rml:parentTriplesMap <http://example.com/parent> ] ) ;
               rml:gatherAs rdf:List ] ] .";
-    let errors = translate(mapping, None).expect_err("an unsupported error");
+    let errors = translate(mapping, None, None).expect_err("an unsupported error");
     assert_eq!(
         errors.iter().map(|e| (e.kind, e.code)).collect::<Vec<_>>(),
         [(ErrorKind::Unsupported, "feature")]
@@ -440,7 +440,7 @@ fn a_join_over_another_source_has_a_join_condition() {
           rml:predicateObjectMap [ rml:predicate <http://example.com/p> ;
             rml:objectMap [
               rml:parentTriplesMap <http://example.com/parent> ] ] .";
-    let errors = translate(mapping, None).expect_err("a mapping error");
+    let errors = translate(mapping, None, None).expect_err("a mapping error");
     assert_eq!(
         errors.iter().map(|e| (e.kind, e.code)).collect::<Vec<_>>(),
         [(ErrorKind::Mapping, "join-condition")]
@@ -464,7 +464,7 @@ fn a_gather_member_over_another_source_has_a_join_condition() {
             rml:objectMap [ rml:gather ( [
                 rml:parentTriplesMap <http://example.com/parent> ] ) ;
               rml:gatherAs rdf:List ] ] .";
-    let errors = translate(mapping, None).expect_err("a mapping error");
+    let errors = translate(mapping, None, None).expect_err("a mapping error");
     assert_eq!(
         errors.iter().map(|e| (e.kind, e.code)).collect::<Vec<_>>(),
         [(ErrorKind::Mapping, "join-condition")]

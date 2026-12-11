@@ -18,7 +18,7 @@ fn cases(dir: &str) -> PathBuf {
 fn assert_rule(id: &str) {
     let rule = kgc::RULES.iter().find(|rule| rule.id == id).unwrap();
     assert_graph_cases(&cases(id), |input| {
-        apply(input, BASE, std::slice::from_ref(rule))
+        apply(input, BASE, None, std::slice::from_ref(rule))
             .unwrap()
             .normalized
     });
@@ -82,7 +82,7 @@ fn split_triples_maps() {
 #[test]
 fn rule_set() {
     assert_graph_cases(&cases("rule-set"), |input| {
-        normalize_kgc(input, BASE).unwrap().normalized
+        normalize_kgc(input, BASE, None).unwrap().normalized
     });
 }
 
@@ -94,7 +94,7 @@ fn origins_are_original_nodes() {
     let mapping =
         std::fs::read_to_string(cases("rule-set").join("input.ttl")).unwrap();
     let original = parse_graph(&mapping);
-    let normal_form = normalize_kgc(&mapping, BASE).unwrap();
+    let normal_form = normalize_kgc(&mapping, BASE, None).unwrap();
     let origin = format!("{}origin", normalizer::NF);
     let targets: Vec<Term> = normal_form
         .normalized

@@ -190,6 +190,36 @@ fn emit(
     code
 }
 
+/// The absolute `file:` IRI of a file, which the translator resolves the
+/// mapping's relative IRIs against; `None` when the file has no canonical path.
+fn file_iri(path: &Path) -> Option<String> {
+    let path = std::fs::canonicalize(path).ok()?;
+    // Windows canonical paths start with the `\\?\` prefix
+    let path = path
+        .to_str()?
+        .trim_start_matches(r"\\?\")
+        .replace('\\', "/");
+    let mut iri = String::from("file://");
+    if !path.starts_with('/') {
+        iri.push('/');
+    }
+    for byte in path.bytes() {
+        match byte {
+            b'A'..=b'Z'
+            | b'a'..=b'z'
+            | b'0'..=b'9'
+            | b'-'
+            | b'.'
+            | b'_'
+            | b'~'
+            | b'/'
+            | b':' => iri.push(byte as char),
+            _ => iri.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    Some(iri)
+}
+
 /// Translates one file and writes `<output_prefix>.json` and, for a legacy
 /// plan without `json_only`, `<output_prefix>.dot`. Returns the exit code.
 fn translate_file(
@@ -206,7 +236,14 @@ fn translate_file(
             return USAGE;
         }
     };
-    let result = translate(&mapping, options);
+    let options = Options {
+        document_iri: options
+            .document_iri
+            .clone()
+            .or_else(|| file_iri(file_path)),
+        ..options.clone()
+    };
+    let result = translate(&mapping, &options);
     let json_path = format!("{output_prefix}.json");
     let code = emit(&result, output, |json| std::fs::write(&json_path, json));
     let Ok(translation) = result else {

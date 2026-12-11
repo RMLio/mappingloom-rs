@@ -108,6 +108,20 @@ public class TranslatorTest
     }
 
     @Test
+    public void testDocumentIriOption() throws TranslationException
+    {
+        String mapping = """
+                @prefix rml: <http://w3id.org/rml/> .
+                <#tm> rml:subjectMap [ rml:constant <http://example.com/s> ] ;
+                  rml:predicateObjectMap [ rml:predicate <http://example.com/p> ; rml:object "o" ] .
+                """;
+        Translator translator = new Translator();
+        assertThrows(TranslationException.class, () -> translator.translate(mapping, new Options("rml-kgc")));
+        String out = translator.translate(mapping, new Options("rml-kgc").withDocumentIri("file:///maps/m.ttl")).plan();
+        assertTrue(out.contains("file:///maps/m.ttl#tm"));
+    }
+
+    @Test
     public void testCanonicalTranslatorOption() throws TranslationException
     {
         String mapping = """

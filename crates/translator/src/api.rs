@@ -65,8 +65,20 @@ fn translate_unguarded(
             )
         })?;
     }
+    if let Some(document_iri) = &options.document_iri {
+        Iri::parse(document_iri.as_str()).map_err(|err| {
+            Record::new(
+                Kind::Request,
+                "invalid-document-iri",
+                format!(
+                    "the document IRI {document_iri} is no absolute IRI: {err}"
+                ),
+            )
+        })?;
+    }
 
     let base_iri = options.base_iri.as_deref();
+    let document_iri = options.document_iri.as_deref();
     let mut warnings = Vec::new();
     if options.language == Language::Shexml && base_iri.is_some() {
         warnings.push(Record::new(
@@ -93,10 +105,11 @@ fn translate_unguarded(
     };
     let plan = match options.language {
         Language::RmlKgc if translator == Translator::Canonical => {
-            check_turtle(mapping).and_then(|document_base| {
+            check_turtle(mapping, document_iri).and_then(|document_base| {
                 translator_kgc::translate(
                     mapping,
                     base_iri.or(document_base.as_deref()),
+                    document_iri,
                 )
                 .map(|plan| {
                     TranslatedPlan::Canonical(
@@ -112,7 +125,7 @@ fn translate_unguarded(
             } else {
                 rml::translate_rml_io
             };
-            check_turtle(mapping).and_then(|document_base| {
+            check_turtle(mapping, None).and_then(|document_base| {
                 translate_rml(mapping, base_iri.or(document_base.as_deref()))
                     .map(TranslatedPlan::Legacy)
                     .map_err(invalid_mapping)
@@ -146,11 +159,20 @@ fn translate_unguarded(
 }
 
 /// Reports every Turtle syntax error, with its location, or returns the
-/// document's `@base`. The translators resolve the relative IRIs of the
-/// document against its `@base` only, so a relative IRI in a document
-/// without one is an error here too.
-fn check_turtle(mapping: &str) -> Result<Option<String>, Vec<Record>> {
-    let mut parser = TurtleParser::new().for_slice(mapping.as_bytes());
+/// document's `@base`, never `document_iri`. The parser resolves the
+/// relative IRIs of the document against its `@base`, else against
+/// `document_iri`, and a relative IRI without either is an error.
+fn check_turtle(
+    mapping: &str,
+    document_iri: Option<&str>,
+) -> Result<Option<String>, Vec<Record>> {
+    let mut parser = TurtleParser::new();
+    if let Some(document_iri) = document_iri {
+        parser = parser
+            .with_base_iri(document_iri)
+            .expect("the document IRI is validated");
+    }
+    let mut parser = parser.for_slice(mapping.as_bytes());
     let errors: Vec<Record> = parser
         .by_ref()
         .filter_map(Result::err)
@@ -170,7 +192,12 @@ fn check_turtle(mapping: &str) -> Result<Option<String>, Vec<Record>> {
         })
         .collect();
     if errors.is_empty() {
-        Ok(parser.base_iri().map(str::to_string))
+        // The parser's base is `document_iri` until an `@base` replaces it;
+        // shortcut: an `@base` equal to `document_iri` reads as none.
+        Ok(parser
+            .base_iri()
+            .filter(|base| Some(*base) != document_iri)
+            .map(str::to_string))
     } else {
         Err(errors)
     }
@@ -262,6 +289,67 @@ mod tests {
             translate(&mapping, &Options::new(Language::RmlKgc)).unwrap_err();
         assert_eq!(errors.errors[0].code, "invalid-turtle");
         assert_eq!(errors.errors[0].location.unwrap().line, 6);
+    }
+
+    const RELATIVE: &str = r#"
+@prefix rml: <http://w3id.org/rml/> .
+@prefix rr: <http://www.w3.org/ns/r2rml#> .
+
+<#tm> a rml:TriplesMap ;
+  rml:logicalSource [
+    rml:source [ a rml:RelativePathSource ; rml:path "student.csv" ] ;
+    rml:referenceFormulation rml:CSV
+  ] ;
+  rml:subjectMap [ rml:template "{Name}" ] ;
+  rml:predicateObjectMap [
+    rml:predicate <http://xmlns.com/foaf/0.1/name> ;
+    rml:objectMap [ rml:reference "Name" ]
+  ] .
+"#;
+
+    #[test]
+    fn the_document_iri_resolves_the_relative_iris_of_the_mapping() {
+        let without = json!({"language": "rml-kgc"});
+        let errors =
+            translate(RELATIVE, &Options::from_value(without.clone()).unwrap())
+                .unwrap_err();
+        assert_eq!(errors.errors[0].code, "invalid-turtle");
+
+        let document = "file:///maps/mapping.ttl";
+        let plan = plan_json(
+            RELATIVE,
+            json!({"language": "rml-kgc", "document_iri": document}),
+        );
+        assert!(plan.contains("file:///maps/mapping.ttl#tm"), "{plan}");
+        // no @base: the processor has no base IRI, as without the option
+        assert!(!plan.contains(r#""base":"file"#), "{plan}");
+
+        let plan = plan_json(
+            RELATIVE,
+            json!({"language": "rml-kgc", "document_iri": document,
+                   "base_iri": "http://other.org/"}),
+        );
+        assert!(plan.contains(r#""base":"http://other.org/""#), "{plan}");
+        assert!(!plan.contains(r#""base":"file"#), "{plan}");
+
+        // an @base still wins over the document IRI
+        let plan = plan_json(
+            &KGC.replace("<TriplesMap1>", "<#tm>"),
+            json!({"language": "rml-kgc", "document_iri": document}),
+        );
+        assert!(plan.contains(r#""base":"http://example.com/base/""#));
+    }
+
+    #[test]
+    fn the_document_iri_option_is_an_absolute_iri() {
+        for document_iri in ["", "maps/mapping.ttl"] {
+            let options = Options {
+                document_iri: Some(document_iri.to_string()),
+                ..Options::new(Language::RmlKgc)
+            };
+            let errors = translate(KGC, &options).unwrap_err();
+            assert_eq!(errors.errors[0].code, "invalid-document-iri");
+        }
     }
 
     #[test]

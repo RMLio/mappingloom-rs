@@ -104,6 +104,32 @@ fn the_flags_override_the_options_file() {
 }
 
 #[test]
+fn a_file_resolves_its_relative_iris_against_its_own_iri() {
+    let dir = std::env::temp_dir()
+        .join(format!("translator-bin file {}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mapping = dir.join("relative.ttl");
+    std::fs::write(
+        &mapping,
+        r#"@prefix rml: <http://w3id.org/rml/> .
+<#tm> rml:subjectMap [ rml:constant <http://example.com/s> ] ;
+  rml:predicateObjectMap [ rml:predicate <http://example.com/p> ; rml:object "o" ] .
+"#,
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_translator-bin"))
+        .args(["--language", "rml-kgc", "file"])
+        .arg(&mapping)
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let plan = std::fs::read_to_string(dir.join("relative.json")).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert!(plan.contains("relative.ttl#tm"), "{plan}");
+}
+
+#[test]
 fn report_writes_a_request_error() {
     let output = run_stdin(&["--language", "rml", "--report"], "");
     assert_eq!(output.status.code(), Some(2));

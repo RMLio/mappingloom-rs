@@ -57,7 +57,7 @@ fn module_cases(cases: &str, module: &str) {
             .replace("\r\n", "\n");
         let snapshot =
             root.join("tests").join(module).join(format!("{name}.json"));
-        match translator_kgc::translate(&mapping, BASE) {
+        match translator_kgc::translate(&mapping, BASE, None) {
             Ok(plan) => assert_plan_snapshot(&plan.document(), &snapshot),
             Err(errors) => {
                 let errors: Value = errors

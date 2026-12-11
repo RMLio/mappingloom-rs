@@ -20,7 +20,7 @@ fn collections(graph_maps: &str) -> Vec<CollectionPattern> {
             rml:gatherAs rdf:List ;
             {graph_maps} ] ."
     );
-    translate(&mapping, Some("http://example.com/"))
+    translate(&mapping, Some("http://example.com/"), None)
         .expect("a plan")
         .document()
         .nodes

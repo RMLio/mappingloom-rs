@@ -79,26 +79,30 @@ impl Display for Error {
 impl std::error::Error for Error {}
 
 /// Translates an RML-KGC mapping in Turtle. `base_iri` is the processor's
-/// base IRI, which every triples map without `rml:baseIRI` takes. Every
-/// error found is reported, one or more per triples map.
+/// base IRI, which every triples map without `rml:baseIRI` takes.
+/// `document_iri` is the IRI the mapping was read from: it resolves the
+/// relative IRIs of the document, and nothing else. Every error found is reported, one or more per triples map.
 pub fn translate(
     mapping: &str,
     base_iri: Option<&str>,
+    document_iri: Option<&str>,
 ) -> Result<Plan, Vec<Error>> {
     let normal_form =
-        normalizer::normalize_kgc(mapping, base_iri).map_err(|err| {
-            let (kind, code) = match err {
-                NormalizerError::RDFParse(_) => {
-                    (ErrorKind::Syntax, "invalid-turtle")
-                }
-                _ => (ErrorKind::Internal, "normalizer"),
-            };
-            let message = match std::error::Error::source(&err) {
-                Some(source) => format!("{err}: {source}"),
-                None => err.to_string(),
-            };
-            vec![Error::new(kind, code, message)]
-        })?;
+        normalizer::normalize_kgc(mapping, base_iri, document_iri).map_err(
+            |err| {
+                let (kind, code) = match err {
+                    NormalizerError::RDFParse(_) => {
+                        (ErrorKind::Syntax, "invalid-turtle")
+                    }
+                    _ => (ErrorKind::Internal, "normalizer"),
+                };
+                let message = match std::error::Error::source(&err) {
+                    Some(source) => format!("{err}: {source}"),
+                    None => err.to_string(),
+                };
+                vec![Error::new(kind, code, message)]
+            },
+        )?;
     let mapping = Mapping::new(normal_form);
     let mut branches = Vec::new();
     let mut errors = Vec::new();

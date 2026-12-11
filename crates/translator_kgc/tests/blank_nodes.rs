@@ -19,7 +19,7 @@ fn keys(triples_maps: &str) -> BTreeSet<String> {
           rml:referenceFormulation rml:JSONPath ; rml:iterator \"$.*\" .
         {triples_maps}"
     );
-    let plan = translate(&mapping, Some("http://example.com/"))
+    let plan = translate(&mapping, Some("http://example.com/"), None)
         .expect("a plan")
         .document();
     let mut keys = BTreeSet::new();

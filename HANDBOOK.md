@@ -154,6 +154,7 @@ object (`request::Options`), which is JSON in the bindings and in
 |---|---|
 | `language` | `rml-kgc`, `rml-io`, `r2rml` or `shexml`; required |
 | `base_iri` | the processor's base IRI (see How a mapping becomes a plan) |
+| `document_iri` | the absolute IRI the mapping was read from; it resolves the mapping's relative IRIs when the document has no `@base`, and is never the processor's base IRI |
 | `optimizer` | an object from rule id to `true` or `false`; a rule without a toggle takes its default |
 | `translator` | `canonical`, the canonical pipeline (the default for `rml-kgc`, and for `rml-kgc` only), or `legacy` (the default for the other languages); the legacy translators are at risk |
 
@@ -176,6 +177,7 @@ underlying messages, outermost first). The kinds and their codes:
 |---|---|---|
 | request | `invalid-options` | the options are no JSON object, or have an unknown key or value, or no language, or name the canonical translator for a language other than `rml-kgc` |
 | request | `invalid-base-iri` | `base_iri` is no absolute IRI |
+| request | `invalid-document-iri` | `document_iri` is no absolute IRI |
 | request | `unknown-rule` | an optimizer toggle names no rule |
 | request | `ignored-option` (warning) | `base_iri` for ShExML, which has no base IRI |
 | request | `at-risk` (warning) | a legacy translator made the plan: `translator_new_rml`, or the translator of RML.io or ShExML, which a minor release removes once the language has a canonical pipeline |
@@ -203,8 +205,8 @@ which it replaces, stays selectable with `"translator": "legacy"` until a
 minor release removes it (at risk). Its normalizer follows the normal form
 of Min & Hartig (Appendix A), adapted to RML-KGC.
 
-**Normalizer.** `normalizer::normalize_kgc(mapping, base_iri)`, with the
-processor's base IRI if there is one, applies the
+**Normalizer.** `normalizer::normalize_kgc(mapping, base_iri, document_iri)`, with the
+processor's base IRI and the IRI the mapping was read from if there are any, applies the
 rules of `kgc::RULES` in order and returns a `NormalForm`: the normalized
 graph, and the skolem IRI of each blank node of the original document. Each
 rule is one SPARQL Update request, except `same-source-joins`, which compares

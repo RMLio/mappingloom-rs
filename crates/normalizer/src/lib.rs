@@ -74,21 +74,30 @@ pub struct NormalForm {
 
 /// Normalizes an RML-KGC mapping in Turtle. `base_iri` is the processor's
 /// base IRI, which every triples map without `rml:baseIRI` takes; without
-/// it, those triples maps have no base IRI.
+/// it, those triples maps have no base IRI. `document_iri` is the IRI the
+/// mapping was read from: it resolves the relative IRIs of the document, and
+/// nothing else.
 pub fn normalize_kgc(
     mapping: &str,
     base_iri: Option<&str>,
+    document_iri: Option<&str>,
 ) -> NormalizerResult<NormalForm> {
-    apply(mapping, base_iri, kgc::RULES)
+    apply(mapping, base_iri, document_iri, kgc::RULES)
 }
 
-/// Applies `rules` in order to a mapping in Turtle.
+/// Applies `rules` in order to a mapping in Turtle; the arguments are those
+/// of [`normalize_kgc`].
 pub fn apply(
     mapping: &str,
     base_iri: Option<&str>,
+    document_iri: Option<&str>,
     rules: &[Rule],
 ) -> NormalizerResult<NormalForm> {
-    let original: Graph = RdfParser::from_format(RdfFormat::Turtle)
+    let mut parser = RdfParser::from_format(RdfFormat::Turtle);
+    if let Some(document_iri) = document_iri {
+        parser = parser.with_base_iri(document_iri)?;
+    }
+    let original: Graph = parser
         .for_slice(mapping)
         .map(|quad| quad.map(Triple::from).map_err(RdfParseError::from))
         .collect::<Result<_, _>>()?;

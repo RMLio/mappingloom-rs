@@ -34,7 +34,7 @@ fn mapping(source: &str, formulation: &str, iterator: &str) -> String {
 
 /// The access of the plan's one Source.
 fn access(mapping: &str) -> Access {
-    let plan = translate(mapping, Some("http://example.com/"))
+    let plan = translate(mapping, Some("http://example.com/"), None)
         .expect("a plan")
         .document();
     let accesses: Vec<Access> = plan
@@ -52,7 +52,7 @@ fn access(mapping: &str) -> Access {
 }
 
 fn error_codes(mapping: &str) -> Vec<(ErrorKind, &'static str)> {
-    translate(mapping, Some("http://example.com/"))
+    translate(mapping, Some("http://example.com/"), None)
         .expect_err("an error")
         .iter()
         .map(|error| (error.kind, error.code))

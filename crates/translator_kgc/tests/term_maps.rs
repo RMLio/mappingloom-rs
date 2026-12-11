@@ -15,7 +15,7 @@ fn expression(object_map: &str, kind: &str) -> Value {
           rml:predicateObjectMap [ rml:predicate <http://example.com/p> ;
             rml:objectMap {object_map} ] ."
     );
-    let plan = translate(&mapping, Some("http://example.com/"))
+    let plan = translate(&mapping, Some("http://example.com/"), None)
         .expect("a plan")
         .document();
     find(&serde_json::to_value(plan).unwrap(), kind).expect("the expression")

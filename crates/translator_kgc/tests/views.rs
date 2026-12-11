@@ -38,7 +38,7 @@ fn view(view: &str, on: &str, reference: &str) -> String {
 }
 
 fn numbers(mapping: &str) -> Vec<NumberOp> {
-    translate(mapping, Some("http://example.com/"))
+    translate(mapping, Some("http://example.com/"), None)
         .expect("a plan")
         .document()
         .nodes
@@ -51,7 +51,7 @@ fn numbers(mapping: &str) -> Vec<NumberOp> {
 }
 
 fn error_codes(mapping: &str) -> Vec<(ErrorKind, &'static str)> {
-    translate(mapping, Some("http://example.com/"))
+    translate(mapping, Some("http://example.com/"), None)
         .expect_err("an error")
         .iter()
         .map(|error| (error.kind, error.code))
@@ -148,7 +148,7 @@ fn a_join_of_a_view_with_a_join_has_attributes_of_its_own() {
         join("parent", "grandparent", "other")
     );
     let plan =
-        translate(&mapping(&views, "{other}"), Some("http://example.com/"));
+        translate(&mapping(&views, "{other}"), Some("http://example.com/"), None);
     assert!(plan.is_ok(), "{:?}", plan.err());
 }
 

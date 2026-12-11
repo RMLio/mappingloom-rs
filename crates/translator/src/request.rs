@@ -25,6 +25,10 @@ pub struct Options {
     /// `rml:baseIRI` takes; without it, the mapping's `@base`.
     #[serde(default)]
     pub base_iri: Option<String>,
+    /// The absolute IRI the mapping was read from. It resolves the relative
+    /// IRIs of the mapping document and is no base IRI of the processor.
+    #[serde(default)]
+    pub document_iri: Option<String>,
     /// Switches optimizer rules on or off by their id; a rule without a
     /// toggle takes its default.
     #[serde(default)]
@@ -50,6 +54,7 @@ impl Options {
         Self {
             language,
             base_iri: None,
+            document_iri: None,
             optimizer: BTreeMap::new(),
             translator: None,
         }
@@ -92,6 +97,7 @@ mod tests {
         let options = Options::from_value(json!({
             "language": "rml-kgc",
             "base_iri": "http://example.com/",
+            "document_iri": "file:///maps/mapping.ttl",
             "optimizer": {"R1": false},
             "translator": "canonical"
         }))
@@ -101,6 +107,7 @@ mod tests {
             Options {
                 language: Language::RmlKgc,
                 base_iri: Some("http://example.com/".to_string()),
+                document_iri: Some("file:///maps/mapping.ttl".to_string()),
                 optimizer: BTreeMap::from([("R1".to_string(), false)]),
                 translator: Some(Translator::Canonical),
             }
