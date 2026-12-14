@@ -2,7 +2,7 @@
 //! `resources/test/rml-lv-tests` lack: the `#` of views on views, and fields
 //! that query values without node.
 
-use algemaploom_plan::{Expression, NumberOp, Operator};
+use algemaploom_plan::{Expression, NumberOp, Operator, Term};
 use translator_kgc::{translate, ErrorKind};
 
 const PREFIXES: &str = "
@@ -160,9 +160,9 @@ fn a_field_takes_the_value_of_a_function_execution() {
     );
 }
 
-/// A CSV field's value has no node, so a field under it that queries it,
-/// with a reference or through a function's input, is a mapping error; it
-/// parses the value with a reference formulation of its own instead.
+/// A CSV value has no node, so a field under an iterable field of a CSV
+/// source that queries it, with a reference or through a function's input,
+/// is a mapping error.
 #[test]
 fn a_query_on_a_value_without_node_is_a_mapping_error() {
     for inner in [
@@ -177,7 +177,7 @@ fn a_query_on_a_value_without_node_is_a_mapping_error() {
               rml:source [ a rml:RelativePathSource ; rml:path \"people.csv\" ] ;
               rml:referenceFormulation rml:CSV .
             :view rml:viewOn :source ;
-              rml:field [ rml:fieldName \"items\" ; rml:reference \"items\" ;
+              rml:field [ rml:fieldName \"items\" ; rml:iterator \"items\" ;
                 rml:field [ rml:fieldName \"type\" ; {inner} ] ] .
             :tm rml:logicalSource :view ;
               rml:subjectMap [ rml:template \"http://example.com/{{items.type}}\" ] ;
@@ -352,4 +352,182 @@ fn a_view_join_without_join_condition_is_a_mapping_error() {
         error_codes(&mapping(&views, "{other}")),
         vec![(ErrorKind::Mapping, "view")]
     );
+}
+
+/// The expressions that the plan's Extends bind.
+fn extended(mapping: &str) -> Vec<Expression> {
+    translate(mapping, Some("http://example.com/"), None)
+        .expect("a plan")
+        .document()
+        .nodes
+        .into_iter()
+        .filter_map(|node| match node.operator {
+            Operator::Extend(extend) => Some(extend.pairs),
+            _ => None,
+        })
+        .flatten()
+        .map(|pair| pair.expression)
+        .collect()
+}
+
+/// The shapes of RML-LV: a view is on one logical source or view and has a
+/// field, and a field has one alphanumeric name.
+#[test]
+fn an_invalid_view_is_a_mapping_error() {
+    for (views, code) in [
+        (":view rml:viewOn :source, :other .
+         :other rml:viewOn :source ;
+           rml:field [ rml:fieldName \"name\" ; rml:reference \"$.name\" ] .
+         :view rml:field [ rml:fieldName \"name\" ; rml:reference \"$.name\" ] .",
+         "repeated-property"),
+        (":view rml:viewOn :source .", "view"),
+        (":view rml:viewOn :source ;
+           rml:field [ rml:fieldName \"name\", \"other\" ; rml:reference \"$.name\" ] .",
+         "repeated-property"),
+        (":view rml:viewOn :source ;
+           rml:field [ rml:fieldName \"na-me\" ; rml:reference \"$.name\" ] .",
+         "field-name"),
+    ] {
+        assert_eq!(
+            error_codes(&mapping(views, "x")),
+            vec![(ErrorKind::Mapping, code)],
+            "{views}"
+        );
+    }
+}
+
+/// The parent of an expression field is the logical source or an iterable
+/// field, and an iterable field declares a reference formulation when its
+/// parent is an expression field, and none other than its parent's
+/// elsewhere (RML-LV).
+#[test]
+fn a_field_under_an_expression_field_is_iterable_in_a_format_it_declares() {
+    for fields in [
+        "rml:field [ rml:fieldName \"items\" ; rml:reference \"$.items\" ;
+           rml:field [ rml:fieldName \"type\" ; rml:reference \"$.type\" ] ]",
+        "rml:field [ rml:fieldName \"items\" ; rml:reference \"$.items\" ;
+           rml:field [ rml:fieldName \"type\" ; rml:iterator \"$[*]\" ] ]",
+        "rml:field [ rml:fieldName \"items\" ; rml:iterator \"/items\" ;
+           rml:referenceFormulation rml:XPath ]",
+    ] {
+        let views = format!(":view rml:viewOn :source ; {fields} .");
+        assert_eq!(
+            error_codes(&mapping(&views, "x")),
+            vec![(ErrorKind::Mapping, "field")],
+            "{fields}"
+        );
+    }
+    // the parent's own formulation, declared again, is no new one
+    let views = ":view rml:viewOn :source ;
+        rml:field [ rml:fieldName \"items\" ; rml:iterator \"$.items[*]\" ;
+          rml:referenceFormulation rml:JSONPath ;
+          rml:field [ rml:fieldName \"type\" ; rml:reference \"$.type\" ] ] .";
+    let mapping = mapping(views, "{items.type}");
+    assert!(translate(&mapping, Some("http://example.com/"), None).is_ok());
+}
+
+/// A view join has a field, which is a leaf expression field with one
+/// expression.
+#[test]
+fn a_view_join_has_leaf_fields() {
+    for field in [
+        "",
+        "; rml:field [ rml:fieldName \"other\" ; rml:reference \"name\" ;
+             rml:field [ rml:fieldName \"x\" ; rml:reference \"name\" ] ]",
+        "; rml:field [ rml:fieldName \"other\" ; rml:reference \"name\" ;
+             rml:constant 5 ]",
+    ] {
+        let views = format!(
+            "{}
+{}
+:view rml:innerJoin [ rml:parentLogicalView :parent ;
+  rml:joinCondition [ rml:child \"name\" ; rml:parent \"name\" ] {field} ] .",
+            view("view", "source", "$.name"),
+            view("parent", "source", "$.name")
+        );
+        let code = if field.is_empty() || field.contains("constant") {
+            "view"
+        } else {
+            "field"
+        };
+        assert_eq!(
+            error_codes(&mapping(&views, "x")),
+            vec![(ErrorKind::Mapping, code)],
+            "{field}"
+        );
+    }
+}
+
+/// Structural annotations leave the output unchanged, so the translator
+/// ignores them (RML-LV).
+#[test]
+fn a_structural_annotation_is_ignored() {
+    let views = format!(
+        "{} :view rml:structuralAnnotation [ a rml:PrimaryKeyAnnotation ;
+           rml:onFields ( \"name\" ) ] .",
+        view("view", "source", "$.name")
+    );
+    assert!(translate(
+        &mapping(&views, "{name}"),
+        Some("http://example.com/"),
+        None
+    )
+    .is_ok());
+}
+
+/// A constant-valued field keeps the constant's term, as any expression
+/// map: a typed literal, an IRI or a language-tagged literal.
+#[test]
+fn a_constant_field_keeps_its_term() {
+    let views = ":view rml:viewOn :source ;
+          rml:field [ rml:fieldName \"five\" ; rml:constant 5 ] ;
+          rml:field [ rml:fieldName \"iri\" ; rml:constant :a ] ;
+          rml:field [ rml:fieldName \"tagged\" ; rml:constant \"a\"@en ] .";
+    let terms: Vec<Term> = extended(&mapping(views, "{five}"))
+        .into_iter()
+        .filter_map(|expression| match expression {
+            Expression::Constant { term } => Some(term),
+            _ => None,
+        })
+        .collect();
+    for term in [
+        Term::Literal {
+            literal: "5".into(),
+            datatype: Some("http://www.w3.org/2001/XMLSchema#integer".into()),
+            language: None,
+        },
+        Term::Iri {
+            iri: "http://example.com/a".into(),
+        },
+        Term::Literal {
+            literal: "a".into(),
+            datatype: None,
+            language: Some("en".into()),
+        },
+    ] {
+        assert!(terms.contains(&term), "{term:?} in {terms:?}");
+    }
+}
+
+/// A field is an expression map, so it has conditions, which keep its value
+/// as in any term map; a reference field with a condition is computed.
+#[test]
+fn a_field_takes_its_value_under_its_conditions() {
+    for value in ["rml:reference \"$.name\"", "rml:template \"{$.name}\""] {
+        let views = format!(
+            ":view rml:viewOn :source ;
+              rml:field [ rml:fieldName \"name\" ; {value} ;
+                rml:condition [ rml:reference \"$.known\" ] ] ."
+        );
+        let conditional = extended(&mapping(&views, "{name}"))
+            .into_iter()
+            .find(|expression| matches!(expression, Expression::If { .. }));
+        let Some(Expression::If { condition, .. }) = conditional else {
+            panic!("an If for {value}");
+        };
+        assert!(
+            matches!(*condition, Expression::Reference { .. }),
+            "{condition:?}"
+        );
+    }
 }

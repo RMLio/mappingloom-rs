@@ -90,15 +90,78 @@ fn a_function_execution_has_a_function_map() {
 
 /// Which of two would count is undefined, and the normal form has no order.
 #[test]
-fn a_function_map_is_given_once() {
+fn a_property_that_rml_allows_once_is_given_once() {
+    for (subject, object_map) in [
+        (
+            "[ rml:constant <http://example.com/s> ] ;
+             rml:baseIRI <http://example.com/a/>, <http://example.com/b/>",
+            "[ rml:constant 1 ]",
+        ),
+        (SUBJECT, "[ rml:constant \"a\" ; rml:termType rml:Literal, rml:IRI ]"),
+        (
+            SUBJECT,
+            "[ rml:constant \"a\" ; rml:datatype <http://example.com/a>,
+                 <http://example.com/b> ]",
+        ),
+        (
+            SUBJECT,
+            "[ rml:parentTriplesMap <http://example.com/a>, <http://example.com/b> ]",
+        ),
+        (
+            SUBJECT,
+            "[ rml:functionExecution [
+                 rml:function <http://example.com/f>, <http://example.com/g> ] ]",
+        ),
+        (
+            SUBJECT,
+            "[ rml:constant 1 ; rml:logicalTarget [
+                 rml:target [ a rml:FilePath ; rml:path \"a.nq\" ],
+                   [ a rml:FilePath ; rml:path \"b.nq\" ] ] ]",
+        ),
+        (
+            SUBJECT,
+            "[ rml:constant 1 ; rml:logicalTarget [
+                 rml:target [ a rml:FilePath ; rml:path \"a.nq\" ] ;
+                 rml:serialization formats:N-Quads, formats:N-Triples ] ]",
+        ),
+    ] {
+        assert_eq!(
+            error_codes(
+                subject,
+                &format!(
+                    "[ rml:predicate <http://example.com/p> ;
+                       rml:objectMap {object_map} ]"
+                )
+            ),
+            [(ErrorKind::Mapping, "repeated-property")],
+            "{subject} {object_map}"
+        );
+    }
+}
+
+/// RML-Core's shapes give `rml:baseIRI` an IRI; the normalizer gives a
+/// triples map with another one no base IRI of the processor.
+#[test]
+fn a_base_iri_is_an_iri() {
     assert_eq!(
         error_codes(
-            SUBJECT,
-            "[ rml:predicate <http://example.com/p> ;
-               rml:objectMap [ rml:functionExecution [
-                 rml:function <http://example.com/f>, <http://example.com/g> ] ] ]"
+            "[ rml:constant <http://example.com/s> ] ;
+             rml:baseIRI \"http://example.com/\"",
+            "[ rml:predicate <http://example.com/p> ; rml:object 1 ]"
         ),
-        [(ErrorKind::Mapping, "function")]
+        [(ErrorKind::Mapping, "base-iri")]
+    );
+}
+
+/// A literal class would give `rdf:type` a literal (BURP: a mapping error).
+#[test]
+fn a_class_is_an_iri() {
+    assert_eq!(
+        error_codes(
+            "[ rml:constant <http://example.com/s> ; rml:class \"C\" ]",
+            "[ rml:predicate <http://example.com/p> ; rml:object 1 ]"
+        ),
+        [(ErrorKind::Mapping, "class")]
     );
 }
 
@@ -236,15 +299,46 @@ fn the_default_graph_map_keeps_its_logical_target() {
     );
 }
 
+/// A function map or return map gives no term of a triple, so it has no
+/// logical target.
 #[test]
 fn a_logical_target_is_a_node_on_a_term_map() {
-    assert_eq!(
-        error_codes(
-            "[ rml:constant <http://example.com/s> ; rml:logicalTarget \"t\" ]",
-            "[ rml:predicate <http://example.com/p> ; rml:object 1 ]"
+    let target = "rml:logicalTarget [ rml:target [ a rml:FilePath ;
+        rml:path \"out.nq\" ] ]";
+    for (subject, object_map) in [
+        (
+            "[ rml:constant <http://example.com/s> ; rml:logicalTarget \"t\" ]"
+                .to_string(),
+            "[ rml:constant 1 ]".to_string(),
         ),
-        [(ErrorKind::Mapping, "logical-target")]
-    );
+        (
+            SUBJECT.to_string(),
+            format!(
+                "[ rml:functionExecution [ rml:functionMap [
+                     rml:constant <http://example.com/f> ; {target} ] ] ]"
+            ),
+        ),
+        (
+            SUBJECT.to_string(),
+            format!(
+                "[ rml:functionExecution [ rml:function <http://example.com/f> ] ;
+                   rml:returnMap [ rml:constant <http://example.com/o> ;
+                     {target} ] ]"
+            ),
+        ),
+    ] {
+        assert_eq!(
+            error_codes(
+                &subject,
+                &format!(
+                    "[ rml:predicate <http://example.com/p> ;
+                       rml:objectMap {object_map} ]"
+                )
+            ),
+            [(ErrorKind::Mapping, "logical-target")],
+            "{object_map}"
+        );
+    }
 }
 
 #[test]
@@ -382,18 +476,25 @@ fn only_a_gather_map_has_a_strategy() {
     );
 }
 
+/// A head takes RML-Core's default term type of its position, which is a
+/// literal for a reference in an object map.
 #[test]
 fn a_gather_map_is_no_literal() {
-    assert_eq!(
-        error_codes(
-            SUBJECT,
-            "[ rml:predicate <http://example.com/p> ;
-               rml:objectMap [ rml:reference \"a\" ; rml:termType rml:Literal ;
-                 rml:gather ( [ rml:reference \"a\" ] ) ;
-                 rml:gatherAs rdf:List ] ]"
-        ),
-        [(ErrorKind::Mapping, "invalid-term-type")]
-    );
+    for term_type in ["rml:termType rml:Literal ;", ""] {
+        assert_eq!(
+            error_codes(
+                SUBJECT,
+                &format!(
+                    "[ rml:predicate <http://example.com/p> ;
+                       rml:objectMap [ rml:reference \"a\" ; {term_type}
+                         rml:gather ( [ rml:reference \"a\" ] ) ;
+                         rml:gatherAs rdf:List ] ]"
+                )
+            ),
+            [(ErrorKind::Mapping, "invalid-term-type")],
+            "{term_type}"
+        );
+    }
 }
 
 #[test]
@@ -409,9 +510,9 @@ fn an_unnamed_gather_map_is_no_predicate() {
     );
 }
 
-/// RML-CC names gather maps as subject, predicate and object maps only.
+/// A collection is no graph name (RMLTC-CC-0013-GM).
 #[test]
-fn a_gather_map_as_graph_map_is_unsupported() {
+fn a_gather_map_as_graph_map_is_a_mapping_error() {
     assert_eq!(
         error_codes(
             SUBJECT,
@@ -420,7 +521,7 @@ fn a_gather_map_as_graph_map_is_unsupported() {
                  rml:gather ( [ rml:reference \"a\" ] ) ;
                  rml:gatherAs rdf:List ] ]"
         ),
-        [(ErrorKind::Unsupported, "feature")]
+        [(ErrorKind::Mapping, "invalid-term-type")]
     );
 }
 
@@ -511,4 +612,23 @@ fn a_gather_member_over_another_source_has_a_join_condition() {
         errors.iter().map(|e| (e.kind, e.code)).collect::<Vec<_>>(),
         [(ErrorKind::Mapping, "join-condition")]
     );
+}
+
+/// Two parents are a mapping error also when both read the child's source,
+/// so that `same-source-joins` would inline them.
+#[test]
+fn two_parents_on_the_same_source_are_a_mapping_error() {
+    let mapping = "@prefix rml: <http://w3id.org/rml/> .
+        <http://example.com/tm> rml:subjectMap [ rml:constant <http://example.com/s> ] ;
+          rml:predicateObjectMap [ rml:predicate <http://example.com/p> ;
+            rml:objectMap [ rml:parentTriplesMap <http://example.com/a>,
+              <http://example.com/b> ] ] .
+        <http://example.com/a> rml:subjectMap [ rml:constant <http://example.com/x> ] .
+        <http://example.com/b> rml:subjectMap [ rml:constant <http://example.com/y> ] .";
+    let codes: Vec<_> = translate(mapping, Some("http://example.com/"), None)
+        .expect_err("a mapping error")
+        .iter()
+        .map(|error| (error.kind, error.code))
+        .collect();
+    assert_eq!(codes, [(ErrorKind::Mapping, "repeated-property")]);
 }

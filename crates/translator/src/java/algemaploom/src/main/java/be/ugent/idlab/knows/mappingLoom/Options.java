@@ -8,8 +8,8 @@ import org.json.JSONObject;
  * The options of a translation request.
  *
  * @param language   The language of the mapping: {@code rml-kgc}, {@code rml-io}, {@code r2rml} or {@code shexml}.
- * @param baseIri    The base IRI of every triples map without {@code rml:baseIRI}, or null for the mapping's
- *                   {@code @base}.
+ * @param baseIri    The base IRI of every triples map without {@code rml:baseIRI}, or null for
+ *                   {@code http://example.org/} ({@code @base} with the legacy translators).
  * @param documentIri The absolute IRI the mapping was read from, or null; it resolves the relative IRIs of the
  *                   mapping document and is no base IRI of the processor.
  * @param optimizer  Switches optimizer rules on or off by their id; a rule without a toggle takes its default.
@@ -23,8 +23,8 @@ public record Options(String language, String baseIri, String documentIri, Map<S
 	}
 
 	/**
-	 * The options of a language, with the mapping's {@code @base}, the default optimizer rules and the language's
-	 * default translator.
+	 * The options of a language, with the default base IRI, the default optimizer rules and the language's default
+	 * translator.
 	 */
 	public Options(String language) {
 		this(language, null, null, Map.of(), null);

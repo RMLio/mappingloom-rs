@@ -116,10 +116,11 @@ resolve against `@base` alone, as Turtle defines, so a relative IRI in a
 document without `@base` is a syntax error.
 
 The base IRI option is the processor's base IRI: every triples map without
-`rml:baseIRI` takes it, and without it the document's `@base`. With neither,
-the canonical pipeline takes `http://example.org/`, as RML-Core requires; a
-legacy plan carries an empty base IRI, and the engine fails only on a
-generated IRI that needs one.
+`rml:baseIRI` takes it. Without it, the canonical pipeline takes
+`http://example.org/`, as RML-Core requires; the document's `@base` only
+resolves the mapping's own relative IRIs, as in BURP. The legacy translators
+take `@base` instead, and a legacy plan without either carries an empty base
+IRI, so the engine fails only on a generated IRI that needs one.
 
 `translator_new_rml` first indexes the document in a `SearchStore`
 (`translator/store.rs`): triples maps and subject maps by identifier, a quad
@@ -185,8 +186,8 @@ underlying messages, outermost first). The kinds and their codes:
 | syntax | `invalid-turtle` | the mapping is not valid Turtle; one record per error, with its location (`api` checks the syntax first; `translator_kgc` called directly reports it without location) |
 | syntax | `invalid-shexml` | the mapping is not valid ShExML |
 | mapping | `invalid-mapping` | a legacy translator rejected the mapping; its messages are the causes |
-| mapping | `subject-maps`, `predicate-object-map`, `expressions`, `invalid-template`, `invalid-constant`, `constant-blank-node`, `invalid-term-type`, `no-expression`, `invalid-reference`, `datatype-and-language`, `datatype-or-language-without-literal`, `expression-without-logical-source`, `parent-triples-map`, `join-condition`, `logical-target`, `source`, `target`, `function`, `condition`, `gather`, `view`, `view-key`, `field`, `field-name`, `field-cycle` | the canonical translator rejected the mapping; the record's `origin` is the term map, triples map, logical view or field |
-| unsupported | `feature`, `source`, `target`, `function`, `view`, `field`, `unbounded-index`, `unbounded-join` | the canonical translator doesn't translate a star map, MQTT source, target other than a file path, non-constant function, parameter or return map, a gather map other than a subject, predicate, object map or member, a join with a parent whose subject map is a gather map, or, over a Kafka or WebSocket source, the `#` of a view on a view, a view join or a join yet |
+| mapping | `repeated-property`, `base-iri`, `class`, `subject-maps`, `predicate-object-map`, `expressions`, `invalid-template`, `invalid-constant`, `constant-blank-node`, `invalid-term-type`, `no-expression`, `invalid-reference`, `datatype-and-language`, `datatype-or-language-without-literal`, `expression-without-logical-source`, `parent-triples-map`, `join-condition`, `logical-target`, `source`, `target`, `function`, `condition`, `gather`, `view`, `view-key`, `field`, `field-name`, `field-cycle` | the canonical translator rejected the mapping; the record's `origin` is the term map, triples map, logical view or field |
+| unsupported | `feature`, `source`, `target`, `function`, `view`, `field`, `unbounded-index`, `unbounded-join` | the canonical translator doesn't translate a star map, MQTT source, target other than a file path, non-constant function, parameter or return map, a gather map other than a subject, predicate, object or graph map or member, a join with a parent whose subject map is a gather map, or, over a Kafka or WebSocket source, the `#` of a view on a view, a view join or a join yet |
 | unsupported | `unsupported-language` | the language has no translator yet (`r2rml`) |
 | internal | `panic` | the translator panicked |
 | internal | `normalizer` | the normalizer failed on a valid Turtle document |
@@ -218,8 +219,8 @@ rules, in order:
 | Rule | What it does |
 |---|---|
 | `2-constant-shortcuts`, `datatype-and-language-shortcuts`, `join-condition-shortcuts`, `function-shortcuts` | expand the shortcuts: `rml:subject`, `rml:predicate`, `rml:object`, `rml:graph`, `rml:datatype`, `rml:language`, `rml:child`, `rml:parent`, `rml:function`, `rml:parameter`, `rml:inputValue`, `rml:return` |
-| `term-types` | make every term type explicit: IRI, or Literal for an object map or a gather map's member that is reference-valued, function-valued or has a datatype or language map, and for a gather map IRI with an expression and BlankNode without one; a constant keeps none |
-| `1-classes` | each class of a subject map becomes a predicate-object map |
+| `term-types` | make every term type explicit: IRI, or Literal for an object map or a gather map's member that is reference-valued, function-valued or has a datatype or language map, a gather map's head included, and BlankNode for a gather map without expression; a constant keeps none |
+| `1-classes` | each IRI class of a subject map becomes a predicate-object map; a literal class stays, which the translator reports |
 | `same-source-joins` | a referencing object map without join condition over an effectively equal logical source, also as a gather map's member, takes the parent subject map's expression and term type |
 | `3-split-predicate-object-maps` | one predicate-object map per predicate map, object map and graph map, the subject map's graph maps included |
 | `subject-graph-maps` | removes the subject map's graph maps, which `3-split-predicate-object-maps` gave every predicate-object map, unless a triples map without predicate-object maps uses the subject map: they are the graphs of its collections |
@@ -315,18 +316,22 @@ the function descriptions belong to the engine, which checks the function, its p
 Each `rml:condition` of a term map is an `If` around the term map's own expression, so its term type stays:
 its values once per true value of the condition, the IF of RML-FNML's condition shortcut;
 several conditions nest, so a value needs every condition to hold (rml-fnml#98).
-An object map that `same-source-joins` inlined takes the base IRI and the fresh blank node key of its parent.
+An object map that `same-source-joins` inlined takes the base IRI and the fresh blank node key of its parent, also in its function inputs and conditions.
 A term map with an RML property that the translator doesn't read is an *unsupported* error,
 so that no feature is dropped silently
 (properties of other vocabularies are annotations);
+a property that RML allows once, given twice, is a *mapping* error (`repeated-property`), since the normal form has no order to pick one by,
+as are a literal `rml:baseIRI` (`base-iri`), a literal `rml:class` (`class`), an `rml:iterator` on a CSV source
+and a logical target on a function map or return map, which give no term of a triple;
 a triples map without predicate-object map gives no branch, but its subject map and the subject map's graph maps are checked too.
 
 A gather map (RML-CC) is a `Gather` of its `rml:gatherAs`, its strategy and whether it allows an empty collection,
-in a subject, predicate or object map; RML-CC names no other position, so another one is *unsupported*.
+in a subject, predicate or object map; a collection is no graph name, so a gather map as graph map is a *mapping* error (`invalid-term-type`, RMLTC-CC-0013-GM), and RML-CC names no other position, so another one is *unsupported*.
 The translator takes the defaults, `rml:append` and no empty collection,
 so the normal form leaves both implicit.
 Its head is the gather map's own expression in its term type, a named collection;
-`term-types` gives it IRI, also for a reference, since a head is a collection node;
+`term-types` gives it the default term type of its position, as for any term map,
+so in an object map a reference or function head is a Literal unless it has `rml:termType rml:IRI`;
 a gather map without expression has term type BlankNode and no head,
 and the executor gives each gather value a fresh blank node,
 from the origins of its triples map and of the gather map (its `key`), the iteration index and the value's position,
@@ -381,6 +386,11 @@ An expression field's reference is the Iterate's query in the reference formulat
 an iterable field's iterator in its reference formulation, which it parses its parent's values with when it declares one (RMLLVTC0007a: a value with a lexical form is parsed, a node is queried),
 and a template, constant or function-valued field is an Extend and an Iterate on its values, with each query of a template or of a function's inputs a list field of its parent's Iterate.
 A view is translated for each triples map that reads it, so a function input with an IRI term type in a field takes that triples map's base IRI; a view that generates such IRIs and is read by triples maps with different base IRIs is a *mapping* error (`view-base-iri`), since each would give the view other values.
+A field is an expression map, so a constant keeps its term (`rml:constant 5` is `"5"^^xsd:integer`), and its conditions are an `If` around its value, as in a term map.
+A view has a field, and a field one alphanumeric name (rml-lv#107);
+the parent of an expression field is the logical source or an iterable field,
+an iterable field under an expression field declares its reference formulation, and one elsewhere declares no other than its parent's;
+structural annotations leave the output unchanged, so the translator ignores them.
 A query reads a node, so a field that queries a value without one (a CSV field's, a computed field's, a key of an inner view) is a *mapping* error, unless it declares a reference formulation.
 A field of a view on a view iterates a key of the inner view;
 its `#` is the inner view's record's `#` if the inner view gives one row per record (all its fields single-valued),
@@ -397,7 +407,7 @@ an Extend on the Right side its parent map (`j<n>:parent:<i>`) and each of the j
 renamed with the join's prefix `j<n>:`; `n` numbers the joins of all views that one view reads, so their attributes never meet.
 A left join is a `LeftOuter` Join; the Join ranks each row's matches by the parent's iteration index (`j<n>:rank`),
 which is the index of the join's fields (RMLLVTC0006f) and part of the view's iteration index.
-A join's field with the name of a field of the view or of another join is a *mapping* error (RMLLVTC0009b, 0009c), as are a join without join condition (RMLLVTC0006i) and a cycle through `rml:viewOn` and joins (RMLLVTC0008b, 0008c);
+A join's field with the name of a field of the view or of another join is a *mapping* error (RMLLVTC0009b, 0009c), as are a join without fields, a join field that is no leaf expression field with one expression, a join without join condition (RMLLVTC0006i) and a cycle through `rml:viewOn` and joins (RMLLVTC0008b, 0008c);
 a view join over a Kafka or WebSocket source is *unsupported* (`unbounded-join`).
 Every logical view is checked, also one that no triples map reads (RMLLVTC0008d).
 A triples map without predicate-object map is checked with its source, so its view's errors are reported too.

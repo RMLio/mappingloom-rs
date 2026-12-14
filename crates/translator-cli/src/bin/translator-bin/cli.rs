@@ -30,7 +30,7 @@ impl Cli {
             .arg(arg!(-j --json ... "Only write the plan as JSON, without the DOT file"))
             .arg(arg!(-p --pretty ... "Pretty print output"))
             .arg(arg!(--language <LANGUAGE> "The language of the mapping: rml-kgc, rml-io, r2rml or shexml"))
-            .arg(arg!(--"base-iri" <IRI> "The base IRI of every triples map without rml:baseIRI (default: the mapping's @base)"))
+            .arg(arg!(--"base-iri" <IRI> "The base IRI of every triples map without rml:baseIRI (default: http://example.org/; the mapping's @base for the legacy translators)"))
             .arg(arg!(--translator <TRANSLATOR> "The translator of an rml-kgc mapping: canonical (default) or legacy (at risk)"))
             .arg(arg!(--optimizer <TOGGLE> "Switches an optimizer rule on or off, as <RULE>=true or <RULE>=false")
                          .action(ArgAction::Append))

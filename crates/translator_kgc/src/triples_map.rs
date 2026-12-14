@@ -160,9 +160,10 @@ fn context<'a>(
     mapping: &'a Mapping,
     triples_map: NamedOrBlankNodeRef<'a>,
     prefix: &'static str,
-) -> (Context, Result<Logical<'a>, Error>) {
+) -> Result<(Context, Result<Logical<'a>, Error>), Vec<Error>> {
     let logical = Logical::new(mapping, triples_map);
-    let mut context = Context::new(mapping, triples_map, prefix);
+    let mut context =
+        Context::new(mapping, triples_map, prefix).map_err(|e| vec![e])?;
     if let Ok(Logical::View(view)) = &logical {
         context.index = view
             .index()
@@ -170,7 +171,7 @@ fn context<'a>(
             .map(|attribute| format!("{prefix}{attribute}"))
             .collect();
     }
-    (context, logical)
+    Ok((context, logical))
 }
 
 /// The one subject map of a triples map.
@@ -200,7 +201,7 @@ pub fn check_subject_map(
     triples_map: NamedOrBlankNodeRef<'_>,
 ) -> Result<(), Error> {
     let map = subject_map(mapping, triples_map)?;
-    let mut context = Context::new(mapping, triples_map, "");
+    let mut context = Context::new(mapping, triples_map, "")?;
     expression(mapping, map, Role::Subject, &mut context)?;
     for graph_map in graph_maps(mapping, map)? {
         expression(mapping, graph_map, Role::Graph, &mut context)?;
@@ -281,7 +282,10 @@ pub fn translate(
         mapping.object(*map, vocab::CONSTANT)
             != Some(vocab::DEFAULT_GRAPH.into())
     });
-    let parent = match mapping.object(object_map, vocab::PARENT_TRIPLES_MAP) {
+    let parent = match mapping
+        .only_one(object_map, vocab::PARENT_TRIPLES_MAP)
+        .map_err(|e| vec![e])?
+    {
         Some(parent) => Some(as_node(parent).ok_or_else(|| {
             vec![Error::new(
                 ErrorKind::Mapping,
@@ -303,7 +307,7 @@ pub fn translate(
         maps.push(("graph", Role::Graph, graph_map));
     }
 
-    let (mut context, logical) = context(mapping, triples_map, "");
+    let (mut context, logical) = context(mapping, triples_map, "")?;
     let pom_origin = mapping.origin(pom);
     let mut pairs = Vec::new();
     let mut errors = Vec::new();
@@ -410,7 +414,7 @@ pub fn collections(
     let map = subject_map(mapping, triples_map).map_err(|e| vec![e])?;
     let map_origin = mapping.origin(map);
     let graph_maps = graph_maps(mapping, map).map_err(|e| vec![e])?;
-    let (mut context, logical) = context(mapping, triples_map, "");
+    let (mut context, logical) = context(mapping, triples_map, "")?;
     let mut pairs = Vec::new();
     let mut errors = Vec::new();
     let mut origin = vec![tm_origin.clone(), map_origin.clone()];
@@ -645,7 +649,7 @@ fn parent_side(
     ) {
         errors.push(unsupported(map, message));
     }
-    let (mut parent_context, logical) = context(mapping, parent, PARENT);
+    let (mut parent_context, logical) = context(mapping, parent, PARENT)?;
     let object = subject_map(mapping, parent)
         .map_err(|error| vec![error])
         .and_then(|map| {

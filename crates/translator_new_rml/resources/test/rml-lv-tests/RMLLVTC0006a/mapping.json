@@ -129,7 +129,7 @@
                 "type": "UriEncode",
                 "inner_function": {
                   "type": "Reference",
-                  "value": "json_item"
+                  "value": "jsonItem"
                 }
               }
             }

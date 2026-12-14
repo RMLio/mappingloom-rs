@@ -203,36 +203,36 @@
       "id": "Iterate_3",
       "operator": {
         "config": {
-          "bound": "v0:csv_birthyear",
+          "bound": "v0:csvBirthyear",
           "fields": [],
           "input": "v0:<it>",
           "iterator": "birthyear",
-          "ordinal": "v0:csv_birthyear.#",
+          "ordinal": "v0:csvBirthyear.#",
           "outer": true,
           "query_language": "http://w3id.org/rml/CSV"
         },
         "type": "Iterate"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n1"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n11"
       ]
     },
     {
       "id": "Iterate_4",
       "operator": {
         "config": {
-          "bound": "v0:csv_name",
+          "bound": "v0:csvName",
           "fields": [],
           "input": "v0:<it>",
           "iterator": "name",
-          "ordinal": "v0:csv_name.#",
+          "ordinal": "v0:csvName.#",
           "outer": true,
           "query_language": "http://w3id.org/rml/CSV"
         },
         "type": "Iterate"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n5"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n15"
       ]
     },
     {
@@ -243,7 +243,7 @@
             {
               "attribute": "j0:child:0",
               "expression": {
-                "attribute": "v0:csv_name",
+                "attribute": "v0:csvName",
                 "type": "Reference"
               },
               "origin": [
@@ -253,16 +253,13 @@
             {
               "attribute": "j0:child:1",
               "expression": {
-                "encoding": "None",
-                "pieces": [
-                  {
-                    "text": "human"
-                  }
-                ],
-                "type": "Template"
+                "term": {
+                  "literal": "human"
+                },
+                "type": "Constant"
               },
               "origin": [
-                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n7"
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n5"
               ]
             }
           ]
@@ -310,54 +307,54 @@
       "id": "Iterate_8",
       "operator": {
         "config": {
-          "bound": "v0:json_item",
+          "bound": "v0:jsonItem",
           "fields": [],
           "input": "v0:<it>",
           "iterator": "$.items[*]",
-          "ordinal": "v0:json_item.#",
+          "ordinal": "v0:jsonItem.#",
           "outer": true,
           "query_language": "http://w3id.org/rml/JSONPath"
         },
         "type": "Iterate"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n6"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n8"
       ]
     },
     {
       "id": "Iterate_9",
       "operator": {
         "config": {
-          "bound": "v0:json_name",
+          "bound": "v0:jsonName",
           "fields": [],
           "input": "v0:<it>",
           "iterator": "$.name",
-          "ordinal": "v0:json_name.#",
+          "ordinal": "v0:jsonName.#",
           "outer": true,
           "query_language": "http://w3id.org/rml/JSONPath"
         },
         "type": "Iterate"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n11"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n13"
       ]
     },
     {
       "id": "Iterate_10",
       "operator": {
         "config": {
-          "bound": "v0:json_race",
+          "bound": "v0:jsonRace",
           "fields": [],
           "input": "v0:<it>",
           "iterator": "$.race",
-          "ordinal": "v0:json_race.#",
+          "ordinal": "v0:jsonRace.#",
           "outer": true,
           "query_language": "http://w3id.org/rml/JSONPath"
         },
         "type": "Iterate"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n14"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n10"
       ]
     },
     {
@@ -368,7 +365,17 @@
             {
               "attribute": "j0:parent:0",
               "expression": {
-                "attribute": "v0:json_name",
+                "attribute": "v0:jsonName",
+                "type": "Reference"
+              },
+              "origin": [
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n2"
+              ]
+            },
+            {
+              "attribute": "j0:parent:1",
+              "expression": {
+                "attribute": "v0:jsonRace",
                 "type": "Reference"
               },
               "origin": [
@@ -376,23 +383,13 @@
               ]
             },
             {
-              "attribute": "j0:parent:1",
+              "attribute": "j0:field:jsonItem",
               "expression": {
-                "attribute": "v0:json_race",
+                "attribute": "v0:jsonItem",
                 "type": "Reference"
               },
               "origin": [
-                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n10"
-              ]
-            },
-            {
-              "attribute": "j0:field:json_item",
-              "expression": {
-                "attribute": "v0:json_item",
-                "type": "Reference"
-              },
-              "origin": [
-                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n17"
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n14"
               ]
             }
           ]
@@ -400,7 +397,7 @@
         "type": "Extend"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n13"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n12"
       ]
     },
     {
@@ -410,17 +407,17 @@
           "attributes": [
             "j0:parent:0",
             "j0:parent:1",
-            "j0:field:json_item",
+            "j0:field:jsonItem",
             "#",
-            "v0:json_item.#",
-            "v0:json_name.#",
-            "v0:json_race.#"
+            "v0:jsonItem.#",
+            "v0:jsonName.#",
+            "v0:jsonRace.#"
           ]
         },
         "type": "Project"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n13"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n12"
       ]
     },
     {
@@ -433,23 +430,23 @@
               "to": "j0:#"
             },
             {
-              "from": "v0:json_item.#",
-              "to": "j0:v0:json_item.#"
+              "from": "v0:jsonItem.#",
+              "to": "j0:v0:jsonItem.#"
             },
             {
-              "from": "v0:json_name.#",
-              "to": "j0:v0:json_name.#"
+              "from": "v0:jsonName.#",
+              "to": "j0:v0:jsonName.#"
             },
             {
-              "from": "v0:json_race.#",
-              "to": "j0:v0:json_race.#"
+              "from": "v0:jsonRace.#",
+              "to": "j0:v0:jsonRace.#"
             }
           ]
         },
         "type": "Rename"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n13"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n12"
       ]
     },
     {
@@ -459,9 +456,9 @@
           "kind": "Inner",
           "order": [
             "j0:#",
-            "j0:v0:json_item.#",
-            "j0:v0:json_name.#",
-            "j0:v0:json_race.#"
+            "j0:v0:jsonItem.#",
+            "j0:v0:jsonName.#",
+            "j0:v0:jsonRace.#"
           ],
           "ordinal": "j0:rank",
           "pairs": [
@@ -478,7 +475,7 @@
         "type": "Join"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n13"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n12"
       ]
     },
     {
@@ -487,16 +484,16 @@
         "config": {
           "pairs": [
             {
-              "attribute": "q:csv_birthyear",
+              "attribute": "q:csvBirthyear",
               "expression": {
-                "attribute": "v0:csv_birthyear",
+                "attribute": "v0:csvBirthyear",
                 "type": "Reference"
               }
             },
             {
-              "attribute": "q:csv_name",
+              "attribute": "q:csvName",
               "expression": {
-                "attribute": "v0:csv_name",
+                "attribute": "v0:csvName",
                 "type": "Reference"
               }
             }
@@ -513,11 +510,11 @@
       "operator": {
         "config": {
           "attributes": [
-            "q:csv_birthyear",
-            "q:csv_name",
+            "q:csvBirthyear",
+            "q:csvName",
             "#",
-            "v0:csv_birthyear.#",
-            "v0:csv_name.#",
+            "v0:csvBirthyear.#",
+            "v0:csvName.#",
             "j0:rank"
           ]
         },
@@ -543,7 +540,7 @@
                       "text": "http://example.org/person/"
                     },
                     {
-                      "attribute": "q:csv_name"
+                      "attribute": "q:csvName"
                     }
                   ],
                   "type": "Template"
@@ -552,7 +549,7 @@
               },
               "origin": [
                 "http://example.org/triplesMapPerson",
-                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n12"
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n17"
               ]
             },
             {
@@ -578,7 +575,7 @@
                   "type": "Constant"
                 },
                 "inner": {
-                  "attribute": "q:csv_birthyear",
+                  "attribute": "q:csvBirthyear",
                   "type": "Reference"
                 },
                 "type": "Literal"
@@ -586,7 +583,7 @@
               "origin": [
                 "http://example.org/triplesMapPerson",
                 "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n9",
-                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n15"
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n6"
               ]
             }
           ]
@@ -671,36 +668,36 @@
       "id": "Iterate_22",
       "operator": {
         "config": {
-          "bound": "v0:csv_birthyear",
+          "bound": "v0:csvBirthyear",
           "fields": [],
           "input": "v0:<it>",
           "iterator": "birthyear",
-          "ordinal": "v0:csv_birthyear.#",
+          "ordinal": "v0:csvBirthyear.#",
           "outer": true,
           "query_language": "http://w3id.org/rml/CSV"
         },
         "type": "Iterate"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n1"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n11"
       ]
     },
     {
       "id": "Iterate_23",
       "operator": {
         "config": {
-          "bound": "v0:csv_name",
+          "bound": "v0:csvName",
           "fields": [],
           "input": "v0:<it>",
           "iterator": "name",
-          "ordinal": "v0:csv_name.#",
+          "ordinal": "v0:csvName.#",
           "outer": true,
           "query_language": "http://w3id.org/rml/CSV"
         },
         "type": "Iterate"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n5"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n15"
       ]
     },
     {
@@ -711,7 +708,7 @@
             {
               "attribute": "j0:child:0",
               "expression": {
-                "attribute": "v0:csv_name",
+                "attribute": "v0:csvName",
                 "type": "Reference"
               },
               "origin": [
@@ -721,16 +718,13 @@
             {
               "attribute": "j0:child:1",
               "expression": {
-                "encoding": "None",
-                "pieces": [
-                  {
-                    "text": "human"
-                  }
-                ],
-                "type": "Template"
+                "term": {
+                  "literal": "human"
+                },
+                "type": "Constant"
               },
               "origin": [
-                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n7"
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n5"
               ]
             }
           ]
@@ -778,54 +772,54 @@
       "id": "Iterate_27",
       "operator": {
         "config": {
-          "bound": "v0:json_item",
+          "bound": "v0:jsonItem",
           "fields": [],
           "input": "v0:<it>",
           "iterator": "$.items[*]",
-          "ordinal": "v0:json_item.#",
+          "ordinal": "v0:jsonItem.#",
           "outer": true,
           "query_language": "http://w3id.org/rml/JSONPath"
         },
         "type": "Iterate"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n6"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n8"
       ]
     },
     {
       "id": "Iterate_28",
       "operator": {
         "config": {
-          "bound": "v0:json_name",
+          "bound": "v0:jsonName",
           "fields": [],
           "input": "v0:<it>",
           "iterator": "$.name",
-          "ordinal": "v0:json_name.#",
+          "ordinal": "v0:jsonName.#",
           "outer": true,
           "query_language": "http://w3id.org/rml/JSONPath"
         },
         "type": "Iterate"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n11"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n13"
       ]
     },
     {
       "id": "Iterate_29",
       "operator": {
         "config": {
-          "bound": "v0:json_race",
+          "bound": "v0:jsonRace",
           "fields": [],
           "input": "v0:<it>",
           "iterator": "$.race",
-          "ordinal": "v0:json_race.#",
+          "ordinal": "v0:jsonRace.#",
           "outer": true,
           "query_language": "http://w3id.org/rml/JSONPath"
         },
         "type": "Iterate"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n14"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n10"
       ]
     },
     {
@@ -836,7 +830,17 @@
             {
               "attribute": "j0:parent:0",
               "expression": {
-                "attribute": "v0:json_name",
+                "attribute": "v0:jsonName",
+                "type": "Reference"
+              },
+              "origin": [
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n2"
+              ]
+            },
+            {
+              "attribute": "j0:parent:1",
+              "expression": {
+                "attribute": "v0:jsonRace",
                 "type": "Reference"
               },
               "origin": [
@@ -844,23 +848,13 @@
               ]
             },
             {
-              "attribute": "j0:parent:1",
+              "attribute": "j0:field:jsonItem",
               "expression": {
-                "attribute": "v0:json_race",
+                "attribute": "v0:jsonItem",
                 "type": "Reference"
               },
               "origin": [
-                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n10"
-              ]
-            },
-            {
-              "attribute": "j0:field:json_item",
-              "expression": {
-                "attribute": "v0:json_item",
-                "type": "Reference"
-              },
-              "origin": [
-                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n17"
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n14"
               ]
             }
           ]
@@ -868,7 +862,7 @@
         "type": "Extend"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n13"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n12"
       ]
     },
     {
@@ -878,17 +872,17 @@
           "attributes": [
             "j0:parent:0",
             "j0:parent:1",
-            "j0:field:json_item",
+            "j0:field:jsonItem",
             "#",
-            "v0:json_item.#",
-            "v0:json_name.#",
-            "v0:json_race.#"
+            "v0:jsonItem.#",
+            "v0:jsonName.#",
+            "v0:jsonRace.#"
           ]
         },
         "type": "Project"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n13"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n12"
       ]
     },
     {
@@ -901,23 +895,23 @@
               "to": "j0:#"
             },
             {
-              "from": "v0:json_item.#",
-              "to": "j0:v0:json_item.#"
+              "from": "v0:jsonItem.#",
+              "to": "j0:v0:jsonItem.#"
             },
             {
-              "from": "v0:json_name.#",
-              "to": "j0:v0:json_name.#"
+              "from": "v0:jsonName.#",
+              "to": "j0:v0:jsonName.#"
             },
             {
-              "from": "v0:json_race.#",
-              "to": "j0:v0:json_race.#"
+              "from": "v0:jsonRace.#",
+              "to": "j0:v0:jsonRace.#"
             }
           ]
         },
         "type": "Rename"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n13"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n12"
       ]
     },
     {
@@ -927,9 +921,9 @@
           "kind": "Inner",
           "order": [
             "j0:#",
-            "j0:v0:json_item.#",
-            "j0:v0:json_name.#",
-            "j0:v0:json_race.#"
+            "j0:v0:jsonItem.#",
+            "j0:v0:jsonName.#",
+            "j0:v0:jsonRace.#"
           ],
           "ordinal": "j0:rank",
           "pairs": [
@@ -946,7 +940,7 @@
         "type": "Join"
       },
       "origin": [
-        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n13"
+        "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n12"
       ]
     },
     {
@@ -955,16 +949,16 @@
         "config": {
           "pairs": [
             {
-              "attribute": "q:csv_name",
+              "attribute": "q:csvName",
               "expression": {
-                "attribute": "v0:csv_name",
+                "attribute": "v0:csvName",
                 "type": "Reference"
               }
             },
             {
-              "attribute": "q:json_item",
+              "attribute": "q:jsonItem",
               "expression": {
-                "attribute": "j0:field:json_item",
+                "attribute": "j0:field:jsonItem",
                 "type": "Reference"
               }
             }
@@ -981,11 +975,11 @@
       "operator": {
         "config": {
           "attributes": [
-            "q:csv_name",
-            "q:json_item",
+            "q:csvName",
+            "q:jsonItem",
             "#",
-            "v0:csv_birthyear.#",
-            "v0:csv_name.#",
+            "v0:csvBirthyear.#",
+            "v0:csvName.#",
             "j0:rank"
           ]
         },
@@ -1011,7 +1005,7 @@
                       "text": "http://example.org/person/"
                     },
                     {
-                      "attribute": "q:csv_name"
+                      "attribute": "q:csvName"
                     }
                   ],
                   "type": "Template"
@@ -1020,7 +1014,7 @@
               },
               "origin": [
                 "http://example.org/triplesMapPerson",
-                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n12"
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n17"
               ]
             },
             {
@@ -1033,7 +1027,7 @@
               },
               "origin": [
                 "http://example.org/triplesMapPerson",
-                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n0"
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n1"
               ]
             },
             {
@@ -1047,13 +1041,13 @@
                       "text": "http://example.org/person/"
                     },
                     {
-                      "attribute": "q:csv_name"
+                      "attribute": "q:csvName"
                     },
                     {
                       "text": "/item/"
                     },
                     {
-                      "attribute": "q:json_item"
+                      "attribute": "q:jsonItem"
                     }
                   ],
                   "type": "Template"
@@ -1062,8 +1056,8 @@
               },
               "origin": [
                 "http://example.org/triplesMapPerson",
-                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n0",
-                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n2"
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n1",
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n0"
               ]
             }
           ]
@@ -1095,7 +1089,7 @@
               },
               "origin": [
                 "http://example.org/triplesMapPerson",
-                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n0"
+                "https://github.com/RMLio/algemaploom-rs/.well-known/genid/c14n1"
               ],
               "predicate": {
                 "attribute": "predicate"

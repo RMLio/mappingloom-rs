@@ -22,7 +22,8 @@ pub enum Language {
 pub struct Options {
     pub language: Language,
     /// The processor's base IRI, which every triples map without
-    /// `rml:baseIRI` takes; without it, the mapping's `@base`.
+    /// `rml:baseIRI` takes; without it, `http://example.org/` for the
+    /// canonical translator and the mapping's `@base` for the legacy ones.
     #[serde(default)]
     pub base_iri: Option<String>,
     /// The absolute IRI the mapping was read from. It resolves the relative

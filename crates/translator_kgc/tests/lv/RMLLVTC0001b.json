@@ -110,13 +110,10 @@
             {
               "attribute": "v0:race",
               "expression": {
-                "encoding": "None",
-                "pieces": [
-                  {
-                    "text": "human"
-                  }
-                ],
-                "type": "Template"
+                "term": {
+                  "literal": "human"
+                },
+                "type": "Constant"
               }
             }
           ]

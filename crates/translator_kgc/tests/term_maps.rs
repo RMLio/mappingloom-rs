@@ -1,7 +1,8 @@
-//! Object maps whose expression the kg-construct cases of this crate's
+//! Term maps whose expression the kg-construct cases of this crate's
 //! snapshots don't cover: a constant literal with a language map
-//! (rml-core RMLTC0032a), several conditions (rml-fnml#98) and a function of
-//! constants without logical source.
+//! (rml-core RMLTC0032a), several conditions (rml-fnml#98), a function of
+//! constants without logical source, and the base IRI of a function input in
+//! an inlined parent subject map.
 
 use serde_json::{json, Value};
 use translator_kgc::translate;
@@ -70,4 +71,49 @@ fn a_function_of_constants_needs_no_logical_source() {
         "Function",
     );
     assert_eq!(function["type"], "Function");
+}
+
+/// A parent subject map that `same-source-joins` inlines takes its parent's
+/// base IRI, also in the IRI inputs of its function (BURP: the parent's).
+#[test]
+fn an_inlined_parent_function_input_takes_the_parents_base_iri() {
+    let mapping = "@prefix rml: <http://w3id.org/rml/> .
+        @prefix ex: <http://example.com/> .
+        ex:source rml:source [ a rml:RelativePathSource ; rml:path \"a.json\" ] ;
+          rml:referenceFormulation rml:JSONPath ; rml:iterator \"$[*]\" .
+        ex:child rml:logicalSource ex:source ; rml:baseIRI <http://child.org/> ;
+          rml:subjectMap [ rml:template \"c/{id}\" ] ;
+          rml:predicateObjectMap [ rml:predicate ex:p ;
+            rml:objectMap [ rml:parentTriplesMap ex:parent ;
+              rml:joinCondition [ rml:child \"id\" ; rml:parent \"id\" ] ] ] .
+        ex:parent rml:logicalSource ex:source ; rml:baseIRI <http://parent.org/> ;
+          rml:subjectMap [ rml:functionExecution [ rml:function ex:f ;
+            rml:input [ rml:parameter ex:x ;
+              rml:inputValueMap [ rml:template \"p/{id}\" ;
+                rml:termType rml:IRI ] ] ] ] .";
+    let plan = translate(mapping, Some("http://example.com/"), None)
+        .expect("a plan")
+        .document();
+    let plan = serde_json::to_value(plan).unwrap();
+    let mut functions = Vec::new();
+    all(&plan, "Function", &mut functions);
+    assert!(!functions.is_empty(), "{plan}");
+    for function in functions {
+        let iri = find(&function, "Iri").expect("an IRI input");
+        assert_eq!(iri["base"], "http://parent.org/", "{function}");
+    }
+}
+
+/// Every expression of type `kind` in `value`.
+fn all(value: &Value, kind: &str, found: &mut Vec<Value>) {
+    match value {
+        Value::Object(object) => {
+            if object.get("type") == Some(&json!(kind)) {
+                found.push(value.clone());
+            }
+            object.values().for_each(|v| all(v, kind, found));
+        }
+        Value::Array(values) => values.iter().for_each(|v| all(v, kind, found)),
+        _ => {}
+    }
 }

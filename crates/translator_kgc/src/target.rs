@@ -5,7 +5,7 @@ use algemaploom_plan::{Root, TargetAccess, TargetDescription, TargetOp};
 use oxigraph::model::vocab::rdf;
 use oxigraph::model::{NamedOrBlankNodeRef, TermRef};
 
-use crate::mapping::{string, Mapping};
+use crate::mapping::{as_node, string, Mapping};
 use crate::source::{compression, rml_encoding, root, Failure};
 use crate::{vocab, Error, ErrorKind};
 
@@ -39,12 +39,14 @@ fn describe(
             &[vocab::TARGET, vocab::SERIALIZATION],
         )
         .map_err(Failure::Unsupported)?;
-    let description =
-        mapping.node(logical_target, vocab::TARGET).ok_or_else(|| {
+    let description = mapping
+        .only_one(logical_target, vocab::TARGET)?
+        .and_then(as_node)
+        .ok_or_else(|| {
             Failure::Invalid("a logical target has a target".into())
         })?;
     let serialization =
-        match mapping.object(logical_target, vocab::SERIALIZATION) {
+        match mapping.only_one(logical_target, vocab::SERIALIZATION)? {
             None => vocab::N_QUADS,
             Some(TermRef::NamedNode(format))
                 if vocab::RDF_SERIALIZATIONS.contains(&format) =>
@@ -80,10 +82,10 @@ fn describe(
         )
         .map_err(Failure::Unsupported)?;
     let path =
-        string(mapping.object(description, vocab::PATH)).ok_or_else(|| {
+        string(mapping.only_one(description, vocab::PATH)?).ok_or_else(|| {
             Failure::Invalid("a file path target has a path".into())
         })?;
-    let encoding = match mapping.object(description, vocab::ENCODING) {
+    let encoding = match mapping.only_one(description, vocab::ENCODING)? {
         Some(encoding) => Some(rml_encoding(encoding)?),
         None => None,
     }

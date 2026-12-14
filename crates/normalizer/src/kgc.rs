@@ -114,27 +114,24 @@ INSERT { ?map rml:termType ?type }
 WHERE {
     {
         ?x rml:subjectMap|rml:predicateMap|rml:graphMap|rml:datatypeMap ?map .
-        FILTER NOT EXISTS { ?map rml:gather ?members }
-        BIND (rml:IRI AS ?type)
+        BIND (rml:IRI AS ?default)
     } UNION {
         # A member of a gather map reads as an object map (RML-CC).
         ?x rml:objectMap|(rml:gather/rdf:rest*/rdf:first) ?map .
         FILTER NOT EXISTS { ?map rml:parentTriplesMap ?parent }
-        FILTER NOT EXISTS { ?map rml:gather ?members }
         BIND (IF(EXISTS {
             ?map rml:reference|rml:languageMap|rml:datatypeMap
                 |rml:functionExecution ?v
-        }, rml:Literal, rml:IRI) AS ?type)
-    } UNION {
-        # A gather map's head is a named collection node, or else a fresh
-        # blank node.
-        ?map rml:gather ?members .
-        BIND (IF(EXISTS {
-            ?map rml:reference|rml:template|rml:functionExecution ?v
-        }, rml:IRI, rml:BlankNode) AS ?type)
+        }, rml:Literal, rml:IRI) AS ?default)
     }
     FILTER NOT EXISTS { ?map rml:termType ?given }
     FILTER NOT EXISTS { ?map rml:constant ?constant }
+    # A gather map's head takes the default of its position, as any term
+    # map; without an expression it is a fresh blank node.
+    BIND (IF(EXISTS { ?map rml:gather ?members }
+        && NOT EXISTS {
+            ?map rml:reference|rml:template|rml:functionExecution ?v
+        }, rml:BlankNode, ?default) AS ?type)
 }"
         ),
     },
@@ -152,7 +149,7 @@ INSERT {
     _:pm rml:constant rdf:type ; nf:origin ?sm .
     _:om rml:constant ?class ; nf:origin ?sm .
 }
-WHERE { ?tm rml:subjectMap ?sm . ?sm rml:class ?class }"
+WHERE { ?tm rml:subjectMap ?sm . ?sm rml:class ?class . FILTER (isIRI(?class)) }"
         ),
     },
     Rule {
@@ -268,6 +265,10 @@ INSERT { ?om ?p ?v ; nf:parentTriplesMap ?ptm }
 WHERE {
     ?om rml:parentTriplesMap ?ptm .
     FILTER NOT EXISTS { ?om rml:joinCondition ?jc }
+    # A second parent is the translator's mapping error.
+    FILTER NOT EXISTS {
+        ?om rml:parentTriplesMap ?other . FILTER (?other != ?ptm)
+    }
     OPTIONAL { ?ptm rml:logicalSource ?pls }
     # Every triples map with this object map, also as a member of its gather
     # maps, reads an equal source.

@@ -15,8 +15,8 @@
             "reference_formulation": "CSVRows",
             "fields": [
               {
-                "alias": "csv_name",
-                "absolute_path": "csv_name",
+                "alias": "csvName",
+                "absolute_path": "csvName",
                 "expression": {
                   "type": "Reference",
                   "value": "name"
@@ -26,8 +26,8 @@
                 "inner_fields": []
               },
               {
-                "alias": "csv_birthyear",
-                "absolute_path": "csv_birthyear",
+                "alias": "csvBirthyear",
+                "absolute_path": "csvBirthyear",
                 "expression": {
                   "type": "Reference",
                   "value": "birthyear"
@@ -68,7 +68,7 @@
                 "type": "UriEncode",
                 "inner_function": {
                   "type": "Reference",
-                  "value": "csv_name"
+                  "value": "csvName"
                 }
               }
             }
@@ -77,7 +77,7 @@
             "type": "Literal",
             "inner_function": {
               "type": "Reference",
-              "value": "csv_birthyear"
+              "value": "csvBirthyear"
             },
             "dtype_function": {
               "type": "Iri",
@@ -114,7 +114,7 @@
                     "type": "UriEncode",
                     "inner_function": {
                       "type": "Reference",
-                      "value": "csv_name"
+                      "value": "csvName"
                     }
                   }
                 },
@@ -129,7 +129,7 @@
                 "type": "UriEncode",
                 "inner_function": {
                   "type": "Reference",
-                  "value": "json_item"
+                  "value": "jsonItem"
                 }
               }
             }

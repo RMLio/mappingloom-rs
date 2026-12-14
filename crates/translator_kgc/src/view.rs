@@ -20,7 +20,10 @@ use oxigraph::model::{NamedNodeRef, NamedOrBlankNodeRef, TermRef};
 
 use crate::mapping::{as_node, string, text, Mapping};
 use crate::source::{logical_source, single_valued, Source, Then};
-use crate::term_map::{base_iri, function, parse_template, Context};
+use crate::term_map::{
+    base_iri, conditions, constant_term, function, guard, parse_template,
+    Context, Role,
+};
 use crate::{vocab, Error, ErrorKind};
 
 /// The index key of a view: the position of its record, or of the row of
@@ -86,6 +89,8 @@ enum Parent<'a> {
         binder: Option<usize>,
         language: Option<NamedNodeRef<'a>>,
         nodes: bool,
+        /// Whether the parent is an expression field.
+        expression: bool,
     },
     Rows,
 }
@@ -129,7 +134,10 @@ impl View {
                 if mapping.node(triples_map, vocab::LOGICAL_SOURCE)
                     == Some(view)
                 {
-                    bases.insert(base_iri(mapping, triples_map));
+                    // an invalid base IRI is reported with its triples map
+                    if let Ok(base) = base_iri(mapping, triples_map) {
+                        bases.insert(base);
+                    }
                 }
             }
             for other in mapping.views() {
@@ -230,15 +238,26 @@ impl View {
                     vocab::FIELD,
                     vocab::LEFT_JOIN,
                     vocab::INNER_JOIN,
+                    // annotations leave the output unchanged (RML-LV)
+                    vocab::STRUCTURAL_ANNOTATION,
                 ],
             )
             .map_err(|message| error(ErrorKind::Unsupported, &message))?;
-        let on = mapping.node(view, vocab::VIEW_ON).ok_or_else(|| {
-            error(
+        if mapping.objects(view, vocab::FIELD).is_empty() {
+            return Err(error(
                 ErrorKind::Mapping,
-                "a logical view is on a logical source or view",
-            )
-        })?;
+                "a logical view has a field",
+            ));
+        }
+        let on = mapping
+            .only_one(view, vocab::VIEW_ON)?
+            .and_then(as_node)
+            .ok_or_else(|| {
+                error(
+                    ErrorKind::Mapping,
+                    "a logical view is on a logical source or view",
+                )
+            })?;
         let (mut this, parent, inner_keys) =
             if mapping.object(on, vocab::VIEW_ON).is_some() {
                 let mut inner = Self::on(mapping, on, walk)?;
@@ -283,6 +302,7 @@ impl View {
                     binder: None,
                     language: Some(language),
                     nodes: true,
+                    expression: false,
                 };
                 (this, parent, BTreeMap::new())
             };
@@ -330,7 +350,7 @@ impl View {
         for (origin, join, kind) in joins {
             let prefix = format!("j{}:", walk.joins);
             walk.joins += 1;
-            let conditions = conditions(mapping, join, &origin)?;
+            let conditions = join_conditions(mapping, join, &origin)?;
             for (i, (child, _)) in conditions.iter().enumerate() {
                 lefts.push(ExtendPair {
                     attribute: format!("{prefix}child:{i}"),
@@ -415,18 +435,26 @@ impl View {
             let field = as_node(field).ok_or_else(|| {
                 error(ErrorKind::Mapping, "field", "a field is a node".into())
             })?;
-            let name = text(mapping.object(field, vocab::FIELD_NAME))
-                .ok_or_else(|| {
-                    error(
-                        ErrorKind::Mapping,
-                        "field",
-                        "a field has a field name".into(),
-                    )
-                })?;
-            fields.push((name, field));
+            fields.push((field_name(mapping, field)?, field));
+        }
+        if fields.is_empty() {
+            return Err(error(
+                ErrorKind::Mapping,
+                "view",
+                "a join has a field".into(),
+            ));
         }
         fields.sort_by(|(a, _), (b, _)| a.cmp(b));
         for (name, field) in fields {
+            if mapping.object(field, vocab::FIELD).is_some() {
+                return Err(error(
+                    ErrorKind::Mapping,
+                    "field",
+                    format!(
+                        "the join's field {name} is a leaf expression field"
+                    ),
+                ));
+            }
             mapping
                 .only_known_properties(
                     field,
@@ -512,42 +540,82 @@ impl View {
     }
 
     /// The expression of an expression map or field of the view: a
-    /// reference to a key, a template of keys, or a string constant.
+    /// reference to a key, a constant, or a template of keys.
     fn expression(
         &mut self,
         mapping: &Mapping,
         map: NamedOrBlankNodeRef<'_>,
     ) -> Result<Expression, Error> {
         let origin = mapping.origin(map);
+        let error = |kind, code, message: String| {
+            Error::new(kind, code, message).at(origin.clone())
+        };
         let mut key = |key: &str| {
             self.key(key).ok_or_else(|| {
-                Error::new(
+                error(
                     ErrorKind::Mapping,
                     "view-key",
                     format!("the logical view has no key {key}"),
                 )
-                .at(origin.clone())
             })
         };
+        let given = [
+            vocab::REFERENCE,
+            vocab::CONSTANT,
+            vocab::TEMPLATE,
+            vocab::FUNCTION_EXECUTION,
+        ]
+        .into_iter()
+        .filter(|property| mapping.object(map, *property).is_some())
+        .count();
+        if given > 1 {
+            return Err(error(
+                ErrorKind::Mapping,
+                "view",
+                "a map of a view join has one reference, constant, template \
+                 or function execution"
+                    .into(),
+            ));
+        }
         if let Some(reference) = string(mapping.object(map, vocab::REFERENCE)) {
             return Ok(Expression::Reference {
                 attribute: key(&reference)?,
             });
         }
-        let pieces = pieces(mapping, map, key)?.ok_or_else(|| {
-            Error::new(
+        if let Some(constant) = mapping.object(map, vocab::CONSTANT) {
+            return Ok(Expression::Constant {
+                term: constant_term(constant, Role::Key).map_err(
+                    |message| {
+                        error(ErrorKind::Mapping, "invalid-constant", message)
+                    },
+                )?,
+            });
+        }
+        if let Some(template) = string(mapping.object(map, vocab::TEMPLATE)) {
+            let pieces = pieces(mapping, map, &template, key)?;
+            return Ok(Expression::Template {
+                pieces,
+                encoding: Encoding::None,
+            });
+        }
+        Err(
+            if mapping.object(map, vocab::FUNCTION_EXECUTION).is_some() {
+                error(
                 ErrorKind::Unsupported,
                 "view",
-                "an expression map other than a reference, a template or a \
-                 string constant is not translated yet"
+                "a function-valued map of a view join is not translated yet"
                     .into(),
             )
-            .at(origin.clone())
-        })?;
-        Ok(Expression::Template {
-            pieces,
-            encoding: Encoding::None,
-        })
+            } else {
+                error(
+                    ErrorKind::Mapping,
+                    "no-expression",
+                    "a map of a view join has a reference, a constant or a \
+                 template"
+                        .into(),
+                )
+            },
+        )
     }
 
     /// The attribute of a key, which numbers the `#` it may be.
@@ -606,7 +674,7 @@ impl View {
 
 /// The child and parent map of each join condition of a view join, of which
 /// it has one or more, in the order of the conditions' origins.
-fn conditions<'m>(
+fn join_conditions<'m>(
     mapping: &'m Mapping,
     join: NamedOrBlankNodeRef<'m>,
     origin: &str,
@@ -663,32 +731,44 @@ fn conditions<'m>(
         .collect())
 }
 
-/// The pieces of the template or string constant of `map`, each query of a
-/// template resolved to an attribute; none for another map.
+/// The pieces of `template`, the template of `map`, each query resolved to
+/// an attribute.
 fn pieces(
     mapping: &Mapping,
     map: NamedOrBlankNodeRef<'_>,
+    template: &str,
     mut resolve: impl FnMut(&str) -> Result<String, Error>,
-) -> Result<Option<Vec<Piece>>, Error> {
-    if let Some(template) = string(mapping.object(map, vocab::TEMPLATE)) {
-        let mut pieces = Vec::new();
-        for piece in parse_template(&template).map_err(|message| {
-            Error::new(ErrorKind::Mapping, "invalid-template", message)
-                .at(mapping.origin(map))
-        })? {
-            pieces.push(match piece {
-                Piece::Attribute(query) => Piece::Attribute(resolve(&query)?),
-                text => text,
-            });
-        }
-        return Ok(Some(pieces));
+) -> Result<Vec<Piece>, Error> {
+    let mut pieces = Vec::new();
+    for piece in parse_template(template).map_err(|message| {
+        Error::new(ErrorKind::Mapping, "invalid-template", message)
+            .at(mapping.origin(map))
+    })? {
+        pieces.push(match piece {
+            Piece::Attribute(query) => Piece::Attribute(resolve(&query)?),
+            text => text,
+        });
     }
-    Ok(match mapping.object(map, vocab::CONSTANT) {
-        Some(TermRef::Literal(literal)) if literal.language().is_none() => {
-            Some(vec![Piece::Text(literal.value().into())])
-        }
-        _ => None,
-    })
+    Ok(pieces)
+}
+
+/// The one name of a field, which is alphanumeric (RML-LV).
+fn field_name(
+    mapping: &Mapping,
+    field: NamedOrBlankNodeRef<'_>,
+) -> Result<String, Error> {
+    let error = |code, message: String| {
+        Error::new(ErrorKind::Mapping, code, message).at(mapping.origin(field))
+    };
+    let name = text(mapping.only_one(field, vocab::FIELD_NAME)?)
+        .ok_or_else(|| error("field", "a field has a field name".into()))?;
+    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err(error(
+            "field-name",
+            format!("the field name {name} is not alphanumeric"),
+        ));
+    }
+    Ok(name)
 }
 
 /// Whether the results of a query language's queries have nodes to query.
@@ -735,10 +815,7 @@ impl<'m> Fields<'m> {
             let field = as_node(field).ok_or_else(|| {
                 error(holder, "field", "a field is a node".into())
             })?;
-            let name = text(mapping.object(field, vocab::FIELD_NAME))
-                .ok_or_else(|| {
-                    error(field, "field", "a field has a field name".into())
-                })?;
+            let name = field_name(mapping, field)?;
             if fields.iter().any(|(other, _)| *other == name) {
                 return Err(error(
                     holder,
@@ -794,6 +871,7 @@ impl<'m> Fields<'m> {
                     vocab::RETURN_MAP,
                     vocab::ITERATOR,
                     vocab::REFERENCE_FORMULATION,
+                    vocab::CONDITION,
                 ],
             )
             .map_err(|message| error(ErrorKind::Unsupported, message))?;
@@ -830,7 +908,7 @@ impl<'m> Fields<'m> {
         }
         let expression_field = given == 1;
         let formulation =
-            match mapping.object(field, vocab::REFERENCE_FORMULATION) {
+            match mapping.only_one(field, vocab::REFERENCE_FORMULATION)? {
                 Some(TermRef::NamedNode(formulation)) => Some(formulation),
                 Some(_) => {
                     return Err(error(
@@ -842,7 +920,7 @@ impl<'m> Fields<'m> {
                 }
                 None => None,
             };
-        let iterator = string(mapping.object(field, vocab::ITERATOR));
+        let iterator = string(mapping.only_one(field, vocab::ITERATOR)?);
         if expression_field && (formulation.is_some() || iterator.is_some()) {
             return Err(error(
                 ErrorKind::Mapping,
@@ -850,22 +928,66 @@ impl<'m> Fields<'m> {
                     .into(),
             ));
         }
-        // The queries of a function execution's inputs, which read the
-        // parent's value as a template's queries do.
-        let function_queries: Vec<String> = match execution {
-            Some(execution) => {
-                let mut context = self.function_context(view, field);
+        // The parent of an expression field is the logical source or an
+        // iterable field; an iterable field under an expression field reads
+        // another format, which it declares, and any other one reads its
+        // parent's (RML-LV).
+        let (under_expression, parent_language) = match parent {
+            Parent::Node {
+                expression,
+                language,
+                ..
+            } => (*expression, *language),
+            Parent::Rows => (false, None),
+        };
+        if expression_field && under_expression {
+            return Err(error(
+                ErrorKind::Mapping,
+                "an expression field is under the logical source or an \
+                 iterable field"
+                    .into(),
+            ));
+        }
+        if !expression_field && under_expression && formulation.is_none() {
+            return Err(error(
+                ErrorKind::Mapping,
+                "an iterable field under an expression field declares a \
+                 reference formulation"
+                    .into(),
+            ));
+        }
+        if !expression_field
+            && !under_expression
+            && formulation.is_some_and(|f| Some(f) != parent_language)
+        {
+            return Err(error(
+                ErrorKind::Mapping,
+                "only an iterable field under an expression field declares \
+                 another reference formulation than its parent's"
+                    .into(),
+            ));
+        }
+        // A condition makes a reference field computed, as a template field.
+        let conditioned = !mapping.objects(field, vocab::CONDITION).is_empty();
+        // The queries of a function execution's inputs and of the
+        // conditions, which read the parent's value as a template's queries
+        // do.
+        let input_queries: Vec<String> = if execution.is_some() || conditioned {
+            let mut context = self.function_context(view, field)?;
+            if let Some(execution) = execution {
                 function(mapping, field, execution, &mut context)?;
-                context.queries.into_keys().collect()
             }
-            None => Vec::new(),
+            conditions(mapping, field, &mut context)?;
+            context.queries.into_keys().collect()
+        } else {
+            Vec::new()
         };
         // A query reads a node, which a CSV field or a computed value lacks;
         // a field that declares a reference formulation parses such a value.
         let queries_nodes = reference.is_some()
             || template.is_some()
-            || !function_queries.is_empty()
-            || (!expression_field && formulation.is_none());
+            || !input_queries.is_empty()
+            || (!expression_field && !under_expression);
         if let Parent::Node { nodes: false, .. } = parent {
             if queries_nodes {
                 return Err(error(
@@ -886,7 +1008,9 @@ impl<'m> Fields<'m> {
         };
         // The query language of the field's results, whether they have nodes,
         // and whether the field gives at most one value per parent value.
-        let (language, nodes, single) = if let Some(reference) = reference {
+        let (language, nodes, single) = if let (Some(reference), false) =
+            (&reference, conditioned)
+        {
             match parent {
                 Parent::Node {
                     attribute: input,
@@ -897,59 +1021,71 @@ impl<'m> Fields<'m> {
                     iterate.query_language =
                         language.map(|language| language.as_str().into());
                     let single = language.is_some_and(|language| {
-                        single_valued(language, &reference)
+                        single_valued(language, reference)
                     });
-                    iterate.iterator = Some(reference);
+                    iterate.iterator = Some(reference.clone());
                     (*language, has_nodes(*language), single)
                 }
                 Parent::Rows => {
-                    iterate.input =
-                        self.inner_key(view, &reference, &origin)?;
+                    iterate.input = self.inner_key(view, reference, &origin)?;
                     (None, false, true)
                 }
             }
         } else if expression_field {
             let mut single = true;
-            let expression = if let Some(execution) = execution {
-                // A second translation finds each query resolved to its value.
-                let mut context = self.function_context(view, field);
-                for query in function_queries {
-                    let (attribute, one) =
-                        self.value(view, &query, parent, &origin)?;
-                    single &= one;
-                    context.queries.insert(query, attribute);
+            // A second translation finds each query resolved to its value.
+            let mut context = self.function_context(view, field)?;
+            for query in input_queries {
+                let (attribute, one) =
+                    self.value(view, &query, parent, &origin)?;
+                single &= one;
+                context.queries.insert(query, attribute);
+            }
+            let value = match (execution, constant, &reference, &template) {
+                (Some(execution), ..) => {
+                    function(mapping, field, execution, &mut context)?
                 }
-                let call = function(mapping, field, execution, &mut context)?;
-                view.reads_base_iri |= context.reads_base_iri;
-                if !context.targets.is_empty() {
-                    return Err(error(
-                        ErrorKind::Unsupported,
-                        "a logical target in a field's function input is not \
-                         translated"
-                            .into(),
-                    ));
-                }
-                call
-            } else {
-                let pieces = pieces(mapping, field, |query| {
+                // a constant keeps its term, as in any expression map
+                (_, Some(constant), ..) => Expression::Constant {
+                    term: constant_term(constant, Role::Object).map_err(
+                        |message| {
+                            Error::new(
+                                ErrorKind::Mapping,
+                                "invalid-constant",
+                                message,
+                            )
+                            .at(origin.clone())
+                        },
+                    )?,
+                },
+                (_, _, Some(reference), _) => {
                     let (attribute, one) =
-                        self.value(view, query, parent, &origin)?;
+                        self.value(view, reference, parent, &origin)?;
                     single &= one;
-                    Ok(attribute)
-                })?
-                .ok_or_else(|| {
-                    error(
-                        ErrorKind::Unsupported,
-                        "a constant-valued field other than a string is not \
-                         translated yet"
-                            .into(),
-                    )
-                })?;
-                Expression::Template {
-                    pieces,
+                    Expression::Reference { attribute }
+                }
+                (_, _, _, Some(template)) => Expression::Template {
+                    pieces: pieces(mapping, field, template, |query| {
+                        let (attribute, one) =
+                            self.value(view, query, parent, &origin)?;
+                        single &= one;
+                        Ok(attribute)
+                    })?,
                     encoding: Encoding::None,
-                }
+                },
+                _ => unreachable!("an expression field has one expression"),
             };
+            let expression =
+                guard(conditions(mapping, field, &mut context)?, value);
+            view.reads_base_iri |= context.reads_base_iri;
+            if !context.targets.is_empty() {
+                return Err(error(
+                    ErrorKind::Unsupported,
+                    "a logical target in a field's function input or \
+                     condition is not translated"
+                        .into(),
+                ));
+            }
             view.source.then.push(Then::Operator(
                 Operator::Extend(ExtendOp {
                     pairs: vec![ExtendPair {
@@ -979,7 +1115,7 @@ impl<'m> Fields<'m> {
             iterate.input = input.clone();
             // A value with a lexical form is parsed as a document of the
             // field's reference formulation (RMLLVTC0007a); a node is queried.
-            iterate.parse = formulation.is_some();
+            iterate.parse = under_expression;
             let language = formulation.or(*language);
             iterate.query_language =
                 language.map(|language| language.as_str().into());
@@ -1006,6 +1142,7 @@ impl<'m> Fields<'m> {
                 binder: Some(binder),
                 language,
                 nodes,
+                expression: expression_field,
             },
         )
     }
@@ -1017,11 +1154,11 @@ impl<'m> Fields<'m> {
         &self,
         view: &View,
         field: NamedOrBlankNodeRef<'m>,
-    ) -> Context {
-        let mut context = Context::new(self.mapping, field, "");
+    ) -> Result<Context, Error> {
+        let mut context = Context::new(self.mapping, field, "")?;
         context.base_iri = self.base_iri.clone();
         context.index = view.index.clone();
-        context
+        Ok(context)
     }
 
     /// The attribute of the values of a template's query, a list field of

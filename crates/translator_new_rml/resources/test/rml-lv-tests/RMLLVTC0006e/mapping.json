@@ -68,7 +68,7 @@
                 "type": "UriEncode",
                 "inner_function": {
                   "type": "Reference",
-                  "value": "csv2_id"
+                  "value": "csv2Id"
                 }
               }
             }
@@ -98,7 +98,7 @@
                     "type": "UriEncode",
                     "inner_function": {
                       "type": "Reference",
-                      "value": "csv2_id"
+                      "value": "csv2Id"
                     }
                   }
                 },
@@ -113,7 +113,7 @@
                 "type": "UriEncode",
                 "inner_function": {
                   "type": "Reference",
-                  "value": "json_item"
+                  "value": "jsonItem"
                 }
               }
             }

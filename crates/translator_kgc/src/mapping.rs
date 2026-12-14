@@ -5,7 +5,7 @@ use oxigraph::model::{
     BlankNode, Graph, NamedNode, NamedNodeRef, NamedOrBlankNodeRef, TermRef,
 };
 
-use crate::vocab;
+use crate::{vocab, Error, ErrorKind};
 
 /// The normal form of a mapping, read by subject and predicate.
 pub struct Mapping {
@@ -76,6 +76,28 @@ impl Mapping {
         predicate: NamedNodeRef<'a>,
     ) -> Option<TermRef<'a>> {
         self.graph.object_for_subject_predicate(subject, predicate)
+    }
+
+    /// The object of `subject` for a `predicate` that RML allows once, if it
+    /// has one; a second object is a mapping error, since the normal form
+    /// has no order that would pick one.
+    pub fn only_one<'a>(
+        &'a self,
+        subject: NamedOrBlankNodeRef<'a>,
+        predicate: NamedNodeRef<'a>,
+    ) -> Result<Option<TermRef<'a>>, Error> {
+        let mut objects =
+            self.graph.objects_for_subject_predicate(subject, predicate);
+        let first = objects.next();
+        if objects.next().is_some() {
+            return Err(Error::new(
+                ErrorKind::Mapping,
+                "repeated-property",
+                format!("{predicate} is given once"),
+            )
+            .at(self.origin(subject)));
+        }
+        Ok(first)
     }
 
     /// The object of `subject` for `predicate` as a node.

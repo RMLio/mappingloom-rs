@@ -8,7 +8,7 @@ use algemaploom_plan::{
 use oxigraph::model::vocab::rdf;
 use oxigraph::model::{NamedNodeRef, NamedOrBlankNodeRef, TermRef};
 
-use crate::mapping::{string, text, Mapping};
+use crate::mapping::{as_node, string, text, Mapping};
 use crate::term_map::{base_iri, Context};
 use crate::view::View;
 use crate::{vocab, Error, ErrorKind};
@@ -71,7 +71,7 @@ impl<'a> Logical<'a> {
     ) -> Result<Self, Error> {
         match mapping.node(triples_map, vocab::LOGICAL_SOURCE) {
             Some(view) if mapping.object(view, vocab::VIEW_ON).is_some() => {
-                let base_iri = base_iri(mapping, triples_map);
+                let base_iri = base_iri(mapping, triples_map)?;
                 Ok(Logical::View(Box::new(View::new(mapping, view, base_iri)?)))
             }
             _ => Ok(Logical::Source(triples_map)),
@@ -150,7 +150,8 @@ pub(crate) fn logical_source<'a>(
         )
         .map_err(unsupported)?;
     let description = mapping
-        .node(logical_source, vocab::SOURCE)
+        .only_one(logical_source, vocab::SOURCE)?
+        .and_then(as_node)
         .ok_or_else(|| invalid("a logical source has a source".into()))?;
     let (query_language, namespaces) =
         reference_formulation(mapping, logical_source)
@@ -159,7 +160,9 @@ pub(crate) fn logical_source<'a>(
         ReadOp::default(),
         IterateOp {
             query_language: Some(query_language.as_str().into()),
-            iterator: string(mapping.object(logical_source, vocab::ITERATOR)),
+            iterator: string(
+                mapping.only_one(logical_source, vocab::ITERATOR)?,
+            ),
             namespaces,
             ..IterateOp::default()
         },
@@ -177,6 +180,10 @@ pub(crate) fn logical_source<'a>(
              has an iterator: its table or query"
         )));
     }
+    // CSV iterates per row (RML-IO)
+    if query_language == vocab::CSV && source.iterate.iterator.is_some() {
+        return Err(invalid("a CSV logical source has no iterator".into()));
+    }
     Ok((source, query_language))
 }
 
@@ -185,6 +192,14 @@ pub(crate) fn logical_source<'a>(
 pub(crate) enum Failure {
     Unsupported(String),
     Invalid(String),
+    /// An error that has its own code and origin.
+    Error(Error),
+}
+
+impl From<Error> for Failure {
+    fn from(error: Error) -> Self {
+        Failure::Error(error)
+    }
 }
 
 impl Failure {
@@ -196,6 +211,7 @@ impl Failure {
         match self {
             Failure::Unsupported(message) => unsupported(message),
             Failure::Invalid(message) => invalid(message),
+            Failure::Error(error) => error,
         }
     }
 }
@@ -207,7 +223,7 @@ fn reference_formulation<'a>(
     logical_source: NamedOrBlankNodeRef<'a>,
 ) -> Result<(NamedNodeRef<'a>, Vec<Namespace>), Failure> {
     let Some(formulation) =
-        mapping.object(logical_source, vocab::REFERENCE_FORMULATION)
+        mapping.only_one(logical_source, vocab::REFERENCE_FORMULATION)?
     else {
         return Err(Failure::Invalid(
             "a logical source has a reference formulation".into(),
@@ -227,7 +243,7 @@ fn reference_formulation<'a>(
             return Ok((language, vec![]));
         }
     }
-    match crate::mapping::as_node(formulation) {
+    match as_node(formulation) {
         Some(node)
             if has_type(mapping, node, vocab::XPATH_REFERENCE_FORMULATION) =>
         {
@@ -251,10 +267,9 @@ fn namespaces(
         .objects(formulation, vocab::NAMESPACE)
         .into_iter()
         .map(|namespace| {
-            let namespace =
-                crate::mapping::as_node(namespace).ok_or_else(|| {
-                    Failure::Invalid("a namespace is a node".into())
-                })?;
+            let namespace = as_node(namespace).ok_or_else(|| {
+                Failure::Invalid("a namespace is a node".into())
+            })?;
             mapping
                 .only_known_properties(
                     namespace,
@@ -409,7 +424,7 @@ fn describe(
     );
     source.null_values.sort();
     source.null_values.dedup();
-    if let Some(encoding) = mapping.object(description, vocab::ENCODING) {
+    if let Some(encoding) = mapping.only_one(description, vocab::ENCODING)? {
         source.encoding = Some(rml_encoding(encoding)?);
     }
     source.compression = compression(mapping, description)?;
@@ -439,7 +454,7 @@ pub(crate) fn compression(
     mapping: &Mapping,
     description: NamedOrBlankNodeRef<'_>,
 ) -> Result<Option<Compression>, Failure> {
-    match mapping.object(description, vocab::COMPRESSION) {
+    match mapping.only_one(description, vocab::COMPRESSION)? {
         None => Ok(None),
         Some(TermRef::NamedNode(compression)) => {
             match compression.as_str().strip_prefix(vocab::RML) {
@@ -520,7 +535,7 @@ fn thing(
         .objects(node, property)
         .as_slice()
     {
-        [one] => crate::mapping::as_node(*one)
+        [one] => as_node(*one)
             .ok_or_else(|| Failure::Invalid(format!("{what} is a node"))),
         [] => Err(Failure::Invalid(format!("a Thing has {what}"))),
         _ => Err(Failure::Unsupported(format!(

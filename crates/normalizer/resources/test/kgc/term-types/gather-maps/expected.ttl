@@ -10,7 +10,7 @@ ex:POM rml:predicateMap ex:PM ;
   rml:objectMap ex:Named, ex:Unnamed, ex:Given, ex:Constant .
 ex:PM rml:constant ex:p .
 ex:Named rml:reference "id" ; rml:gather ( ex:Tmpl ex:Nested ex:ROM ) ;
-  rml:termType rml:IRI .
+  rml:termType rml:Literal .
 ex:Nested rml:gather ( ex:Const ) ; rml:termType rml:BlankNode .
 ex:Unnamed rml:gather ( ex:Typed ) ; rml:termType rml:BlankNode .
 ex:Given rml:template "l/{id}" ; rml:termType rml:BlankNode ;
@@ -22,3 +22,6 @@ ex:Const rml:constant "c" .
 ex:Typed rml:template "{a}" ; rml:datatypeMap [ rml:constant ex:t ] ;
   rml:termType rml:Literal .
 ex:ROM rml:parentTriplesMap ex:TM .
+ex:TM2 rml:subjectMap ex:SM2 .
+ex:SM2 rml:reference "id" ; rml:gather ( ex:Ref ) ; rml:gatherAs rdf:List ;
+  rml:termType rml:IRI .

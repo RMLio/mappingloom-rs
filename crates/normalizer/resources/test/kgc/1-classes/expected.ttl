@@ -13,4 +13,4 @@ ex:TM rml:subjectMap ex:SM ;
       rml:objectMap [ rml:constant ex:B ; nf:origin ex:SM ] ;
       nf:origin ex:SM
     ] .
-ex:SM rml:template "s/{a}" .
+ex:SM rml:template "s/{a}" ; rml:class "C" .

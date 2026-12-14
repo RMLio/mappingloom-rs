@@ -279,3 +279,48 @@ fn an_unknown_property_of_a_description_is_unsupported() {
         [(ErrorKind::Unsupported, "source")]
     );
 }
+
+/// RML-IO allows each property of a logical source once, besides a
+/// description's null values.
+#[test]
+fn a_property_of_a_logical_source_is_given_once() {
+    let file = |path: &str, more: &str| {
+        format!("[ a rml:RelativePathSource ; rml:path \"{path}\" {more} ]")
+    };
+    for mapping in [
+        mapping(
+            &format!("{}, {}", file("a.json", ""), file("b.json", "")),
+            "rml:JSONPath",
+            "$",
+        ),
+        mapping(
+            &file("a.json", "; rml:compression rml:gzip, rml:zip"),
+            "rml:JSONPath",
+            "$",
+        ),
+        mapping(
+            &file("a.json", ""),
+            "rml:JSONPath ; rml:iterator \"$.a\"",
+            "$",
+        ),
+    ] {
+        assert_eq!(
+            error_codes(&mapping),
+            [(ErrorKind::Mapping, "repeated-property")],
+            "{mapping}"
+        );
+    }
+}
+
+/// A CSV source iterates per row (RML-IO).
+#[test]
+fn a_csv_source_has_no_iterator() {
+    assert_eq!(
+        error_codes(&mapping(
+            "[ a rml:RelativePathSource ; rml:path \"a.csv\" ]",
+            "rml:CSV",
+            "$"
+        )),
+        [(ErrorKind::Mapping, "source")]
+    );
+}

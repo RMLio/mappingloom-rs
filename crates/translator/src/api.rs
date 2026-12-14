@@ -12,8 +12,9 @@ use crate::report::{
 use crate::request::{Language, Options, Translator};
 use crate::{rml, shexml};
 
-/// The processor's base IRI of an RML-KGC mapping when neither the request
-/// nor the document's `@base` gives one (RML-Core, Base IRI).
+/// The processor's base IRI of an RML-KGC mapping when the request gives
+/// none (RML-Core, Base IRI). The document's `@base` resolves the mapping's
+/// own relative IRIs only (S22).
 const DEFAULT_BASE_IRI: &str = "http://example.org/";
 
 /// Translates a mapping document in the language that `options` names. A
@@ -109,14 +110,10 @@ fn translate_unguarded(
     };
     let plan = match options.language {
         Language::RmlKgc if translator == Translator::Canonical => {
-            check_turtle(mapping, document_iri).and_then(|document_base| {
+            check_turtle(mapping, document_iri).and_then(|_| {
                 translator_kgc::translate(
                     mapping,
-                    Some(
-                        base_iri
-                            .or(document_base.as_deref())
-                            .unwrap_or(DEFAULT_BASE_IRI),
-                    ),
+                    Some(base_iri.unwrap_or(DEFAULT_BASE_IRI)),
                     document_iri,
                 )
                 .map(|plan| {
@@ -260,9 +257,10 @@ mod tests {
     }
 
     #[test]
-    fn the_base_iri_option_replaces_the_base_directive() {
+    fn the_base_directive_is_no_base_iri_of_the_processor() {
         let plan = plan_json(KGC, json!({"language": "rml-kgc"}));
-        assert!(plan.contains(r#""base":"http://example.com/base/""#));
+        assert!(plan.contains(r#""base":"http://example.org/""#), "{plan}");
+        assert!(!plan.contains(r#""base":"http://example.com/base/""#));
         let plan = plan_json(
             KGC,
             json!({"language": "rml-kgc", "base_iri": "http://other.org/"}),
@@ -338,7 +336,7 @@ mod tests {
             json!({"language": "rml-kgc", "document_iri": document}),
         );
         assert!(plan.contains("file:///maps/mapping.ttl#tm"), "{plan}");
-        // no @base: the processor has no base IRI, as without the option
+        // the document IRI is no base IRI of the processor
         assert!(!plan.contains(r#""base":"file"#), "{plan}");
 
         let plan = plan_json(
@@ -349,12 +347,13 @@ mod tests {
         assert!(plan.contains(r#""base":"http://other.org/""#), "{plan}");
         assert!(!plan.contains(r#""base":"file"#), "{plan}");
 
-        // an @base still wins over the document IRI
+        // an @base resolves the mapping's IRIs, and gives no base IRI
         let plan = plan_json(
             &KGC.replace("<TriplesMap1>", "<#tm>"),
             json!({"language": "rml-kgc", "document_iri": document}),
         );
-        assert!(plan.contains(r#""base":"http://example.com/base/""#));
+        assert!(plan.contains("http://example.com/base/#tm"), "{plan}");
+        assert!(plan.contains(r#""base":"http://example.org/""#), "{plan}");
     }
 
     #[test]

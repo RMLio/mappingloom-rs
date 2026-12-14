@@ -82,10 +82,10 @@ impl Context {
         mapping: &Mapping,
         triples_map: NamedOrBlankNodeRef<'_>,
         prefix: &'static str,
-    ) -> Self {
-        Self {
+    ) -> Result<Self, Error> {
+        Ok(Self {
             triples_map: mapping.origin(triples_map),
-            base_iri: base_iri(mapping, triples_map),
+            base_iri: base_iri(mapping, triples_map)?,
             prefix,
             queries: BTreeMap::new(),
             targets: Vec::new(),
@@ -93,7 +93,7 @@ impl Context {
             nests: Vec::new(),
             reads_iteration: false,
             reads_base_iri: false,
-        }
+        })
     }
 
     fn attribute(&mut self, query: &str) -> String {
@@ -163,8 +163,30 @@ const TERM_TYPES: [NamedNodeRef<'static>; 6] = [
     vocab::LITERAL,
 ];
 
-/// The expression of the term map `map` in position `role`.
+/// The expression of the term map `map` in position `role`. An inlined
+/// parent subject map (`same-source-joins`) takes its parent's base IRI,
+/// also in its function inputs and conditions.
 pub fn expression(
+    mapping: &Mapping,
+    map: NamedOrBlankNodeRef<'_>,
+    role: Role,
+    context: &mut Context,
+) -> Result<Expression, Error> {
+    let Some(parent) = mapping.node(map, vocab::NF_PARENT_TRIPLES_MAP) else {
+        return term_map(mapping, map, role, context);
+    };
+    let base = base_iri(mapping, parent)?;
+    let saved = (
+        std::mem::replace(&mut context.base_iri, base),
+        context.reads_base_iri,
+    );
+    let expression = term_map(mapping, map, role, context);
+    (context.base_iri, context.reads_base_iri) = saved;
+    expression
+}
+
+/// The expression of the term map `map`, with the base IRI of `context`.
+fn term_map(
     mapping: &Mapping,
     map: NamedOrBlankNodeRef<'_>,
     role: Role,
@@ -175,6 +197,14 @@ pub fn expression(
     };
     let mapping_error =
         |code, message: String| error(ErrorKind::Mapping, code, message);
+    // `1-classes` turns each IRI class of a subject map into a
+    // predicate-object map.
+    if let Some(class) = mapping.object(map, vocab::CLASS) {
+        return Err(mapping_error(
+            "class",
+            format!("only a subject map has classes, which are IRIs: {class}"),
+        ));
+    }
     let known = if role == Role::Subject {
         SUBJECT_KNOWN
     } else {
@@ -214,25 +244,45 @@ pub fn expression(
         }
         None => value(mapping, map, role, context)?,
     };
-    // A condition keeps the values once per true condition value (fnml IF);
-    // several conditions nest, so a value needs every condition to hold.
-    mapping.objects(map, vocab::CONDITION).into_iter().try_fold(
-        value,
-        |value, condition| {
+    Ok(guard(conditions(mapping, map, context)?, value))
+}
+
+/// The expressions of the conditions of `map`.
+pub(crate) fn conditions(
+    mapping: &Mapping,
+    map: NamedOrBlankNodeRef<'_>,
+    context: &mut Context,
+) -> Result<Vec<Expression>, Error> {
+    mapping
+        .objects(map, vocab::CONDITION)
+        .into_iter()
+        .map(|condition| {
             let condition = as_node(condition).ok_or_else(|| {
-                mapping_error("condition", "a condition is a node".into())
+                Error::new(
+                    ErrorKind::Mapping,
+                    "condition",
+                    "a condition is a node".into(),
+                )
+                .at(mapping.origin(map))
             })?;
-            Ok(Expression::If {
-                condition: Box::new(expression(
-                    mapping,
-                    condition,
-                    Role::Input,
-                    context,
-                )?),
-                value: Box::new(value),
-            })
-        },
-    )
+            expression(mapping, condition, Role::Input, context)
+        })
+        .collect()
+}
+
+/// `value` under `conditions`: it keeps its values once per true condition
+/// value (fnml IF), and several conditions nest, so a value needs every
+/// condition to hold.
+pub(crate) fn guard(
+    conditions: Vec<Expression>,
+    value: Expression,
+) -> Expression {
+    conditions
+        .into_iter()
+        .fold(value, |value, condition| Expression::If {
+            condition: Box::new(condition),
+            value: Box::new(value),
+        })
 }
 
 /// The expression of a term map without its condition.
@@ -277,11 +327,10 @@ fn value(
             "only a function-valued term map has a return map".into(),
         ));
     }
-    let term_type = term_type(mapping, map, role, value)
-        .map_err(|(code, message)| mapping_error(code, message))?;
+    let term_type = term_type(mapping, map, role, value)?;
 
     // An inlined parent subject map (`same-source-joins`) takes its parent's
-    // base IRI and fresh blank nodes.
+    // fresh blank nodes.
     let parent = mapping.node(map, vocab::NF_PARENT_TRIPLES_MAP);
     if let Some(parent) = parent {
         check_parent(mapping, map, parent)?;
@@ -377,13 +426,8 @@ fn value(
             literal(mapping, map, *inner, context)?
         }
         Some(t) => {
-            let base = match parent {
-                Some(parent) => base_iri(mapping, parent),
-                None => {
-                    context.reads_base_iri = true;
-                    context.base_iri.clone()
-                }
-            };
+            context.reads_base_iri = true;
+            let base = context.base_iri.clone();
             if t == vocab::URI || t == vocab::UNSAFE_URI {
                 Expression::Uri { inner, base }
             } else {
@@ -413,7 +457,15 @@ fn gather(
     };
     let gather_error =
         |message: &str| error(ErrorKind::Mapping, "gather", message.into());
-    // RML-CC names gather maps as subject, predicate and object maps.
+    // RML-CC names gather maps as subject, predicate and object maps; a
+    // collection is no graph name.
+    if role == Role::Graph {
+        return Err(error(
+            ErrorKind::Mapping,
+            "invalid-term-type",
+            "a gather map is no graph map".into(),
+        ));
+    }
     if !matches!(role, Role::Subject | Role::Predicate | Role::Object) {
         return Err(error(
             ErrorKind::Unsupported,
@@ -473,7 +525,7 @@ fn gather(
         }
     };
     // A head is a collection or container node.
-    let literal = mapping.object(map, vocab::TERM_TYPE)
+    let literal = mapping.only_one(map, vocab::TERM_TYPE)?
         == Some(vocab::LITERAL.into())
         || matches!(
             mapping.object(map, vocab::CONSTANT),
@@ -506,7 +558,7 @@ fn gather(
     let mut expressions = Vec::new();
     for member in list {
         expressions.push(
-            match mapping.object(member, vocab::PARENT_TRIPLES_MAP) {
+            match mapping.only_one(member, vocab::PARENT_TRIPLES_MAP)? {
                 Some(parent) => {
                     let parent = as_node(parent).ok_or_else(|| {
                         Error::new(
@@ -608,15 +660,27 @@ pub fn check_parent(
 }
 
 /// The term type of a term map, checked against its position, its constant
-/// and its datatype and language maps; or an error code and message.
+/// and its datatype and language maps.
 fn term_type<'a>(
     mapping: &'a Mapping,
     map: NamedOrBlankNodeRef<'a>,
     role: Role,
     value: Option<(NamedNodeRef<'_>, TermRef<'_>)>,
-) -> Result<Option<NamedNodeRef<'a>>, (&'static str, String)> {
-    let invalid = |message: String| ("invalid-term-type", message);
-    let term_type = match mapping.object(map, vocab::TERM_TYPE) {
+) -> Result<Option<NamedNodeRef<'a>>, Error> {
+    let error = |code, message: String| {
+        Error::new(ErrorKind::Mapping, code, message).at(mapping.origin(map))
+    };
+    let invalid = |message: String| error("invalid-term-type", message);
+    // The normalizer gives a map the default term type of each of its
+    // positions, so a map shared by positions with different defaults has two.
+    let term_type = match mapping.only_one(map, vocab::TERM_TYPE).map_err(|_| {
+        error(
+            "repeated-property",
+            "a term map has one term type; a term map shared by positions \
+             with different default term types needs an rml:termType"
+                .into(),
+        )
+    })? {
         None => None,
         Some(TermRef::NamedNode(t)) if TERM_TYPES.contains(&t) => Some(t),
         Some(other) => return Err(invalid(format!("{other} is no term type"))),
@@ -638,7 +702,7 @@ fn term_type<'a>(
         .map(|(_, constant)| constant);
     match (constant, term_type) {
         (Some(_), Some(t)) if t == vocab::BLANK_NODE => {
-            return Err((
+            return Err(error(
                 "constant-blank-node",
                 "a constant term map can't have term type BlankNode".into(),
             ))
@@ -656,10 +720,10 @@ fn term_type<'a>(
         }
         _ => {}
     }
-    let datatype = mapping.object(map, vocab::DATATYPE_MAP).is_some();
-    let language = mapping.object(map, vocab::LANGUAGE_MAP).is_some();
+    let datatype = mapping.only_one(map, vocab::DATATYPE_MAP)?.is_some();
+    let language = mapping.only_one(map, vocab::LANGUAGE_MAP)?.is_some();
     if datatype && language {
-        return Err((
+        return Err(error(
             "datatype-and-language",
             "a term map can't have both a datatype and a language map".into(),
         ));
@@ -672,7 +736,7 @@ fn term_type<'a>(
         && term_type != Some(vocab::LITERAL)
         && !string_constant
     {
-        return Err((
+        return Err(error(
             "datatype-or-language-without-literal",
             "only a term map with term type Literal or an object map's \
              constant string has a datatype or language map"
@@ -704,7 +768,10 @@ fn literal(
 }
 
 /// The term of a constant in position `role`, or why it can't stand there.
-fn constant_term(constant: TermRef<'_>, role: Role) -> Result<Term, String> {
+pub(crate) fn constant_term(
+    constant: TermRef<'_>,
+    role: Role,
+) -> Result<Term, String> {
     match (constant, role) {
         (TermRef::NamedNode(iri), Role::Language) => {
             Err(format!("the language tag {iri} is an IRI"))
@@ -774,6 +841,15 @@ pub(crate) fn function(
                 format!("{what} is missing"),
             )
         })?;
+        // it gives no term of a triple
+        if mapping.object(node, vocab::LOGICAL_TARGET).is_some() {
+            return Err(Error::new(
+                ErrorKind::Mapping,
+                "logical-target",
+                format!("a {what} has no logical target"),
+            )
+            .at(mapping.origin(node)));
+        }
         mapping
             .only_known_properties(node, &[vocab::CONSTANT])
             .map_err(|_| {
@@ -850,36 +926,43 @@ pub(crate) fn function(
 }
 
 /// The one map of `holder` for `property`, if any, in a function
-/// execution: which of two would count isn't defined, and the normal form
-/// has no order, so two are a mapping error.
+/// execution.
 fn at_most_one<'a>(
     mapping: &'a Mapping,
     holder: NamedOrBlankNodeRef<'a>,
     property: NamedNodeRef<'a>,
     what: &str,
 ) -> Result<Option<NamedOrBlankNodeRef<'a>>, Error> {
-    let error = |message: String| {
-        Error::new(ErrorKind::Mapping, "function", message)
-            .at(mapping.origin(holder))
-    };
-    match mapping.objects(holder, property).as_slice() {
-        [] => Ok(None),
-        [one] => as_node(*one)
-            .map(Some)
-            .ok_or_else(|| error(format!("a {what} is a node"))),
-        _ => Err(error(format!("a {what} is given once"))),
-    }
+    mapping
+        .only_one(holder, property)?
+        .map(|one| {
+            as_node(one).ok_or_else(|| {
+                Error::new(
+                    ErrorKind::Mapping,
+                    "function",
+                    format!("a {what} is a node"),
+                )
+                .at(mapping.origin(holder))
+            })
+        })
+        .transpose()
 }
 
-/// The base IRI of a triples map: its `rml:baseIRI`, which the normalizer
-/// gives every triples map when there is a processor's base IRI.
+/// The base IRI of a triples map: its `rml:baseIRI`, an IRI, which the
+/// normalizer gives every triples map when there is a processor's base IRI.
 pub fn base_iri(
     mapping: &Mapping,
     triples_map: NamedOrBlankNodeRef<'_>,
-) -> Option<String> {
-    match mapping.object(triples_map, vocab::BASE_IRI) {
-        Some(TermRef::NamedNode(iri)) => Some(iri.as_str().into()),
-        _ => None,
+) -> Result<Option<String>, Error> {
+    match mapping.only_one(triples_map, vocab::BASE_IRI)? {
+        None => Ok(None),
+        Some(TermRef::NamedNode(iri)) => Ok(Some(iri.as_str().into())),
+        Some(other) => Err(Error::new(
+            ErrorKind::Mapping,
+            "base-iri",
+            format!("the base IRI {other} is no IRI"),
+        )
+        .at(mapping.origin(triples_map))),
     }
 }
 
