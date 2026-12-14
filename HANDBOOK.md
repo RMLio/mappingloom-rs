@@ -378,7 +378,8 @@ an outer Iterate, so that a row without results stays.
 `d` is the number of views under the view, so that the fields of a view on a view keep names of their own.
 An expression field's reference is the Iterate's query in the reference formulation of its parent,
 an iterable field's iterator in its reference formulation, which it parses its parent's values with when it declares one (RMLLVTC0007a: a value with a lexical form is parsed, a node is queried),
-and a template or constant field is an Extend and an Iterate on its values, with each query of a template a list field of its parent's Iterate.
+and a template, constant or function-valued field is an Extend and an Iterate on its values, with each query of a template or of a function's inputs a list field of its parent's Iterate.
+A view has no `rml:baseIRI`, so a function input with an IRI term type in a field takes the processor's base IRI.
 A query reads a node, so a field that queries a value without one (a CSV field's, a computed field's, a key of an inner view) is a *mapping* error, unless it declares a reference formulation.
 A field of a view on a view iterates a key of the inner view;
 its `#` is the inner view's record's `#` if the inner view gives one row per record (all its fields single-valued),

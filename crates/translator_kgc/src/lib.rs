@@ -103,7 +103,7 @@ pub fn translate(
                 vec![Error::new(kind, code, message)]
             },
         )?;
-    let mapping = Mapping::new(normal_form);
+    let mapping = Mapping::new(normal_form, base_iri);
     let mut branches = Vec::new();
     let mut errors = Vec::new();
     for triples_map in mapping.triples_maps() {

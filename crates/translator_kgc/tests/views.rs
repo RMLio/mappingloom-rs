@@ -2,7 +2,7 @@
 //! `resources/test/rml-lv-tests` lack: the `#` of views on views, and fields
 //! that query values without node.
 
-use algemaploom_plan::{NumberOp, Operator};
+use algemaploom_plan::{Expression, NumberOp, Operator};
 use translator_kgc::{translate, ErrorKind};
 
 const PREFIXES: &str = "
@@ -102,23 +102,129 @@ fn a_view_on_a_view_with_one_row_per_record_keeps_its_index() {
     assert_eq!(numbers(&mapping(&views, "{#}")), vec![]);
 }
 
-/// A CSV field's value has no node, so a field under it parses it with a
-/// reference formulation of its own.
+/// A function-valued expression field (RML-LV fields are expression maps,
+/// RML-FNML makes any expression map function-valued): an Extend calls the
+/// function on each record, with the input's query read from the record.
+#[test]
+fn a_field_takes_the_value_of_a_function_execution() {
+    let views = ":view rml:viewOn :source ;
+          rml:field [ rml:fieldName \"name\" ;
+            rml:functionExecution [
+              rml:function :upper ;
+              rml:input [ rml:parameter :str ;
+                rml:inputValueMap [ rml:reference \"$.name\" ] ] ] ;
+            rml:return :out ] .";
+    let document =
+        translate(&mapping(views, "{name}"), Some("http://example.com/"), None)
+            .expect("a plan")
+            .document();
+    let mut queried = Vec::new();
+    let mut calls = Vec::new();
+    for node in document.nodes {
+        match node.operator {
+            Operator::Iterate(iterate) => queried.extend(
+                iterate
+                    .fields
+                    .into_iter()
+                    .map(|f| (f.reference, f.attribute)),
+            ),
+            Operator::Extend(extend) => calls.extend(
+                extend.pairs.into_iter().map(|pair| pair.expression).filter(
+                    |expression| {
+                        matches!(expression, Expression::Function { .. })
+                    },
+                ),
+            ),
+            _ => {}
+        }
+    }
+    let [Expression::Function {
+        function,
+        output,
+        parameters,
+    }] = calls.as_slice()
+    else {
+        panic!("one function call: {calls:?}");
+    };
+    assert_eq!(function, "http://example.com/upper");
+    assert_eq!(output.as_deref(), Some("http://example.com/out"));
+    let [parameter] = parameters.as_slice() else {
+        panic!("one parameter: {parameters:?}");
+    };
+    let Expression::Reference { attribute } = &parameter.value else {
+        panic!("a reference: {parameter:?}");
+    };
+    assert!(
+        queried.contains(&("$.name".to_string(), attribute.clone())),
+        "{attribute} reads $.name: {queried:?}"
+    );
+}
+
+/// A CSV field's value has no node, so a field under it that queries it,
+/// with a reference or through a function's input, is a mapping error; it
+/// parses the value with a reference formulation of its own instead.
 #[test]
 fn a_query_on_a_value_without_node_is_a_mapping_error() {
-    let mapping = format!(
-        "{PREFIXES}
-        :source a rml:LogicalSource ;
-          rml:source [ a rml:RelativePathSource ; rml:path \"people.csv\" ] ;
-          rml:referenceFormulation rml:CSV .
-        :view rml:viewOn :source ;
-          rml:field [ rml:fieldName \"items\" ; rml:reference \"items\" ;
-            rml:field [ rml:fieldName \"type\" ; rml:reference \"$.type\" ] ] .
-        :tm rml:logicalSource :view ;
-          rml:subjectMap [ rml:template \"http://example.com/{{items.type}}\" ] ;
-          rml:predicateObjectMap [ rml:predicate :p ; rml:object 1 ] ."
-    );
-    assert_eq!(error_codes(&mapping), vec![(ErrorKind::Mapping, "field")]);
+    for inner in [
+        "rml:reference \"$.type\"",
+        "rml:functionExecution [ rml:function :upper ;
+           rml:input [ rml:parameter :str ;
+             rml:inputValueMap [ rml:reference \"$.type\" ] ] ]",
+    ] {
+        let mapping = format!(
+            "{PREFIXES}
+            :source a rml:LogicalSource ;
+              rml:source [ a rml:RelativePathSource ; rml:path \"people.csv\" ] ;
+              rml:referenceFormulation rml:CSV .
+            :view rml:viewOn :source ;
+              rml:field [ rml:fieldName \"items\" ; rml:reference \"items\" ;
+                rml:field [ rml:fieldName \"type\" ; {inner} ] ] .
+            :tm rml:logicalSource :view ;
+              rml:subjectMap [ rml:template \"http://example.com/{{items.type}}\" ] ;
+              rml:predicateObjectMap [ rml:predicate :p ; rml:object 1 ] ."
+        );
+        assert_eq!(
+            error_codes(&mapping),
+            vec![(ErrorKind::Mapping, "field")],
+            "{inner}"
+        );
+    }
+}
+
+/// A field's function input with an IRI term type takes the processor's
+/// base IRI, as a triples map without `rml:baseIRI` does.
+#[test]
+fn a_field_function_input_with_an_iri_term_type_takes_the_base_iri() {
+    let views = ":view rml:viewOn :source ;
+          rml:field [ rml:fieldName \"name\" ;
+            rml:functionExecution [
+              rml:function :upper ;
+              rml:input [ rml:parameter :str ;
+                rml:inputValueMap [ rml:template \"{$.name}\" ;
+                  rml:termType rml:IRI ] ] ] ] .";
+    let document =
+        translate(&mapping(views, "{name}"), Some("http://example.com/"), None)
+            .expect("a plan")
+            .document();
+    let bases: Vec<_> = document
+        .nodes
+        .into_iter()
+        .filter_map(|node| match node.operator {
+            Operator::Extend(extend) => Some(extend.pairs),
+            _ => None,
+        })
+        .flatten()
+        .filter_map(|pair| match pair.expression {
+            Expression::Function { parameters, .. } => Some(parameters),
+            _ => None,
+        })
+        .flatten()
+        .map(|parameter| match parameter.value {
+            Expression::Iri { base, .. } => base,
+            other => panic!("an IRI: {other:?}"),
+        })
+        .collect();
+    assert_eq!(bases, [Some("http://example.com/".to_string())]);
 }
 
 /// A view `view` that joins `parent` on `name`, with a join field `field`
@@ -147,8 +253,11 @@ fn a_join_of_a_view_with_a_join_has_attributes_of_its_own() {
         join("view", "parent", "other"),
         join("parent", "grandparent", "other")
     );
-    let plan =
-        translate(&mapping(&views, "{other}"), Some("http://example.com/"), None);
+    let plan = translate(
+        &mapping(&views, "{other}"),
+        Some("http://example.com/"),
+        None,
+    );
     assert!(plan.is_ok(), "{:?}", plan.err());
 }
 

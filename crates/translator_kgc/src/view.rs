@@ -20,7 +20,7 @@ use oxigraph::model::{NamedNodeRef, NamedOrBlankNodeRef, TermRef};
 
 use crate::mapping::{as_node, string, text, Mapping};
 use crate::source::{logical_source, single_valued, Source, Then};
-use crate::term_map::parse_template;
+use crate::term_map::{function, parse_template, Context};
 use crate::{vocab, Error, ErrorKind};
 
 /// The index key of a view: the position of its record, or of the row of
@@ -697,8 +697,9 @@ impl<'m> Fields<'m> {
     }
 
     /// Adds a field with path `path`: an Iterate on its parent's result, or
-    /// for a computed field (a template or a constant) an Extend and an
-    /// Iterate on its values, so that each value is a row; then its fields.
+    /// for a computed field (a template, a constant or a function execution)
+    /// an Extend and an Iterate on its values, so that each value is a row;
+    /// then its fields.
     fn field(
         &mut self,
         view: &mut View,
@@ -720,6 +721,8 @@ impl<'m> Fields<'m> {
                     vocab::REFERENCE,
                     vocab::TEMPLATE,
                     vocab::CONSTANT,
+                    vocab::FUNCTION_EXECUTION,
+                    vocab::RETURN_MAP,
                     vocab::ITERATOR,
                     vocab::REFERENCE_FORMULATION,
                 ],
@@ -730,16 +733,30 @@ impl<'m> Fields<'m> {
         let reference = string(mapping.object(field, vocab::REFERENCE));
         let template = string(mapping.object(field, vocab::TEMPLATE));
         let constant = mapping.object(field, vocab::CONSTANT);
-        let given =
-            [reference.is_some(), template.is_some(), constant.is_some()]
-                .into_iter()
-                .filter(|given| *given)
-                .count();
+        let execution = mapping.object(field, vocab::FUNCTION_EXECUTION);
+        let given = [
+            reference.is_some(),
+            template.is_some(),
+            constant.is_some(),
+            execution.is_some(),
+        ]
+        .into_iter()
+        .filter(|given| *given)
+        .count();
         if given > 1 {
             return Err(error(
                 ErrorKind::Mapping,
-                "an expression field has one reference, template or constant"
+                "an expression field has one reference, template, constant \
+                 or function execution"
                     .into(),
+            ));
+        }
+        if execution.is_none()
+            && mapping.object(field, vocab::RETURN_MAP).is_some()
+        {
+            return Err(error(
+                ErrorKind::Mapping,
+                "only a function-valued field has a return map".into(),
             ));
         }
         let expression_field = given == 1;
@@ -764,10 +781,21 @@ impl<'m> Fields<'m> {
                     .into(),
             ));
         }
+        // The queries of a function execution's inputs, which read the
+        // parent's value as a template's queries do.
+        let function_queries: Vec<String> = match execution {
+            Some(execution) => {
+                let mut context = self.function_context(view, field);
+                function(mapping, field, execution, &mut context)?;
+                context.queries.into_keys().collect()
+            }
+            None => Vec::new(),
+        };
         // A query reads a node, which a CSV field or a computed value lacks;
         // a field that declares a reference formulation parses such a value.
         let queries_nodes = reference.is_some()
             || template.is_some()
+            || !function_queries.is_empty()
             || (!expression_field && formulation.is_none());
         if let Parent::Node { nodes: false, .. } = parent {
             if queries_nodes {
@@ -813,28 +841,50 @@ impl<'m> Fields<'m> {
             }
         } else if expression_field {
             let mut single = true;
-            let pieces = pieces(mapping, field, |query| {
-                let (attribute, one) =
-                    self.value(view, query, parent, &origin)?;
-                single &= one;
-                Ok(attribute)
-            })?
-            .ok_or_else(|| {
-                error(
-                    ErrorKind::Unsupported,
-                    "a constant-valued field other than a string is not \
-                     translated yet"
-                        .into(),
-                )
-            })?;
+            let expression = if let Some(execution) = execution {
+                // A second translation finds each query resolved to its value.
+                let mut context = self.function_context(view, field);
+                for query in function_queries {
+                    let (attribute, one) =
+                        self.value(view, &query, parent, &origin)?;
+                    single &= one;
+                    context.queries.insert(query, attribute);
+                }
+                let call = function(mapping, field, execution, &mut context)?;
+                if !context.targets.is_empty() {
+                    return Err(error(
+                        ErrorKind::Unsupported,
+                        "a logical target in a field's function input is not \
+                         translated"
+                            .into(),
+                    ));
+                }
+                call
+            } else {
+                let pieces = pieces(mapping, field, |query| {
+                    let (attribute, one) =
+                        self.value(view, query, parent, &origin)?;
+                    single &= one;
+                    Ok(attribute)
+                })?
+                .ok_or_else(|| {
+                    error(
+                        ErrorKind::Unsupported,
+                        "a constant-valued field other than a string is not \
+                         translated yet"
+                            .into(),
+                    )
+                })?;
+                Expression::Template {
+                    pieces,
+                    encoding: Encoding::None,
+                }
+            };
             view.source.then.push(Then::Operator(
                 Operator::Extend(ExtendOp {
                     pairs: vec![ExtendPair {
                         attribute: attribute.clone(),
-                        expression: Expression::Template {
-                            pieces,
-                            encoding: Encoding::None,
-                        },
+                        expression,
                         origin: vec![],
                     }],
                 }),
@@ -888,6 +938,20 @@ impl<'m> Fields<'m> {
                 nodes,
             },
         )
+    }
+
+    /// The context of `field`'s function execution: its fresh blank nodes are
+    /// fresh per row of the view so far, and its IRIs take the processor's
+    /// base IRI.
+    fn function_context(
+        &self,
+        view: &View,
+        field: NamedOrBlankNodeRef<'m>,
+    ) -> Context {
+        let mut context = Context::new(self.mapping, field, "");
+        context.base_iri = self.mapping.base_iri.clone();
+        context.index = view.index.clone();
+        context
     }
 
     /// The attribute of the values of a template's query, a list field of

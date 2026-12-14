@@ -735,7 +735,7 @@ fn constant_term(constant: TermRef<'_>, role: Role) -> Result<Term, String> {
 /// The call of the function execution `execution` of the term map `map`
 /// (RML-FNML): its function, its return and each parameter are constants,
 /// and each input's value map is an expression of its own.
-fn function(
+pub(crate) fn function(
     mapping: &Mapping,
     map: NamedOrBlankNodeRef<'_>,
     execution: TermRef<'_>,
