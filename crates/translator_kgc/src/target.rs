@@ -1,7 +1,7 @@
 //! The Targets of a logical target: where and how a triples map's quads are
 //! written, besides the default Target.
 
-use algemaploom_plan::{TargetAccess, TargetDescription, TargetOp};
+use algemaploom_plan::{Root, TargetAccess, TargetDescription, TargetOp};
 use oxigraph::model::vocab::rdf;
 use oxigraph::model::{NamedOrBlankNodeRef, TermRef};
 
@@ -89,13 +89,18 @@ fn describe(
     }
     // UTF-8 is the default, so it is left out
     .filter(|encoding| encoding != "UTF-8");
+    let path = normal_path(&path);
+    let root = root(mapping, description)?;
+    // a root means nothing for an absolute path, so one file is one Target
+    let root = if path.starts_with('/') {
+        Root::CurrentWorkingDirectory
+    } else {
+        root
+    };
     Ok(TargetOp {
         default: false,
         description: Some(TargetDescription {
-            access: TargetAccess::File {
-                path: normal_path(&path),
-                root: root(mapping, description)?,
-            },
+            access: TargetAccess::File { path, root },
             serialization: serialization.as_str().into(),
             encoding,
             compression: compression(mapping, description)?,

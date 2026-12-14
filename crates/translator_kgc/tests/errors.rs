@@ -1,6 +1,7 @@
 //! Mapping errors that no kg-construct case covers, each on a small mapping
 //! with one triples map.
 
+use algemaploom_plan::Operator;
 use translator_kgc::{translate, ErrorKind};
 
 /// The error codes of a triples map with `subject` as subject map and `pom`
@@ -143,29 +144,69 @@ fn every_term_map_error_is_reported() {
     );
 }
 
-/// Each would overwrite the other's output.
+/// Each would overwrite the other's output; an absolute path names one file
+/// whatever its root.
 #[test]
 fn two_logical_targets_on_one_file_are_a_mapping_error() {
-    let target = |serialization| {
+    for (path, root) in [
+        ("./out.nq", ""),
+        ("/tmp/out.nq", "rml:root rml:MappingDirectory"),
+    ] {
+        let target = |serialization, root| {
+            format!(
+                "[ rml:target [ a rml:FilePath ; rml:path \"{path}\" ; {root} ] ;
+                   rml:serialization formats:{serialization} ]"
+            )
+        };
+        assert_eq!(
+            error_codes(
+                &format!(
+                    "[ rml:constant <http://example.com/s> ; rml:logicalTarget {} ]",
+                    target("N-Quads", root)
+                ),
+                &format!(
+                    "[ rml:predicate <http://example.com/p> ;
+                       rml:objectMap [ rml:constant 1 ; rml:logicalTarget {} ] ]",
+                    target("Turtle", "")
+                )
+            ),
+            [(ErrorKind::Mapping, "target")],
+            "{path} {root}"
+        );
+    }
+}
+
+/// A root means nothing for an absolute path, so two logical targets that
+/// differ only in it are one Target.
+#[test]
+fn two_logical_targets_on_one_absolute_path_share_a_target() {
+    let target = |root| {
         format!(
-            "[ rml:target [ a rml:FilePath ; rml:path \"./out.nq\" ] ;
-               rml:serialization formats:{serialization} ]"
+            "[ rml:target [ a rml:FilePath ; rml:path \"/tmp/out.nq\" ; {root} ] ;
+               rml:serialization formats:N-Quads ]"
         )
     };
-    assert_eq!(
-        error_codes(
-            &format!(
-                "[ rml:constant <http://example.com/s> ; rml:logicalTarget {} ]",
-                target("N-Quads")
-            ),
-            &format!(
-                "[ rml:predicate <http://example.com/p> ;
-                   rml:objectMap [ rml:constant 1 ; rml:logicalTarget {} ] ]",
-                target("Turtle")
-            )
-        ),
-        [(ErrorKind::Mapping, "target")]
+    let mapping = format!(
+        "@prefix rml: <http://w3id.org/rml/> .
+        @prefix formats: <http://www.w3.org/ns/formats/> .
+        <http://example.com/tm> rml:subjectMap [ rml:constant <http://example.com/s> ;
+            rml:logicalTarget {} ] ;
+          rml:predicateObjectMap [ rml:predicate <http://example.com/p> ;
+            rml:objectMap [ rml:constant 1 ; rml:logicalTarget {} ] ] .",
+        target("rml:root rml:MappingDirectory"),
+        target("")
     );
+    let document = translate(&mapping, Some("http://example.com/"), None)
+        .expect("a plan")
+        .document();
+    let files = document
+        .nodes
+        .iter()
+        .filter(|node| {
+            matches!(&node.operator, Operator::Target(target) if !target.default)
+        })
+        .count();
+    assert_eq!(files, 1);
 }
 
 /// A graph map of the default graph routes to its logical target as any
@@ -402,7 +443,8 @@ fn a_join_with_a_gather_subject_map_is_unsupported() {
             rml:objectMap [ rml:gather ( [
                 rml:parentTriplesMap <http://example.com/parent> ] ) ;
               rml:gatherAs rdf:List ] ] .";
-    let errors = translate(mapping, None, None).expect_err("an unsupported error");
+    let errors =
+        translate(mapping, None, None).expect_err("an unsupported error");
     assert_eq!(
         errors.iter().map(|e| (e.kind, e.code)).collect::<Vec<_>>(),
         [(ErrorKind::Unsupported, "feature")]
