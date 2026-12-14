@@ -11,17 +11,13 @@ use crate::vocab;
 pub struct Mapping {
     graph: Graph,
     skolem: HashMap<BlankNode, NamedNode>,
-    /// The processor's base IRI, which a logical view's IRIs take, since a
-    /// view has no `rml:baseIRI`.
-    pub base_iri: Option<String>,
 }
 
 impl Mapping {
-    pub fn new(normal_form: NormalForm, base_iri: Option<&str>) -> Self {
+    pub fn new(normal_form: NormalForm) -> Self {
         Self {
             graph: normal_form.normalized,
             skolem: normal_form.skolem,
-            base_iri: base_iri.map(str::to_string),
         }
     }
 

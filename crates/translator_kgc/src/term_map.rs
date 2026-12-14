@@ -62,6 +62,8 @@ pub struct Context {
     /// Whether a term map or a function input has a reference or a
     /// template, which needs a logical source (rml-core RMLTC0032b).
     pub reads_iteration: bool,
+    /// Whether an IRI takes the context's base IRI.
+    pub reads_base_iri: bool,
 }
 
 /// A referencing object map as a member of a gather map: the member, its
@@ -90,6 +92,7 @@ impl Context {
             index: vec![format!("{prefix}#")],
             nests: Vec::new(),
             reads_iteration: false,
+            reads_base_iri: false,
         }
     }
 
@@ -376,7 +379,10 @@ fn value(
         Some(t) => {
             let base = match parent {
                 Some(parent) => base_iri(mapping, parent),
-                None => context.base_iri.clone(),
+                None => {
+                    context.reads_base_iri = true;
+                    context.base_iri.clone()
+                }
             };
             if t == vocab::URI || t == vocab::UNSAFE_URI {
                 Expression::Uri { inner, base }

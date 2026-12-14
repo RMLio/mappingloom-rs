@@ -9,7 +9,7 @@
 //! attributes of the `n`-th join of the views being translated start with
 //! `j{n}:`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use algemaploom_plan::{
     Encoding, Expression, ExtendOp, ExtendPair, Field, IterateOp, JoinKind,
@@ -20,7 +20,7 @@ use oxigraph::model::{NamedNodeRef, NamedOrBlankNodeRef, TermRef};
 
 use crate::mapping::{as_node, string, text, Mapping};
 use crate::source::{logical_source, single_valued, Source, Then};
-use crate::term_map::{function, parse_template, Context};
+use crate::term_map::{base_iri, function, parse_template, Context};
 use crate::{vocab, Error, ErrorKind};
 
 /// The index key of a view: the position of its record, or of the row of
@@ -50,14 +50,19 @@ pub struct View {
     /// The `#` of each view on a view, numbered only if a reference reads it.
     numbers: Vec<Number>,
     origin: String,
+    /// Whether an IRI generated in the view, or in a view it is on or joins,
+    /// takes the base IRI of the triples map that reads it.
+    reads_base_iri: bool,
 }
 
 /// The views being translated, outermost first, which a view can't read
-/// again, and the number of joins so far, which names each join's attributes.
+/// again, the number of joins so far, which names each join's attributes,
+/// and the base IRI of the triples map that reads the views.
 #[derive(Default)]
 struct Walk {
     views: Vec<String>,
     joins: usize,
+    base_iri: Option<String>,
 }
 
 /// The `#` of a view on a view: a Number at position `at` of the operators,
@@ -86,12 +91,71 @@ enum Parent<'a> {
 }
 
 impl View {
-    /// Translates the logical view `view` and the views it is on.
+    /// Translates the logical view `view` and the views it is on, for a
+    /// triples map with base IRI `base_iri`, which the IRIs generated in the
+    /// views take.
     pub fn new(
         mapping: &Mapping,
         view: NamedOrBlankNodeRef<'_>,
+        base_iri: Option<String>,
     ) -> Result<Self, Error> {
-        Self::on(mapping, view, &mut Walk::default())
+        let mut walk = Walk {
+            base_iri,
+            ..Walk::default()
+        };
+        Self::on(mapping, view, &mut walk)
+    }
+
+    /// An error if the view generates IRIs that take a base IRI and the
+    /// triples maps that read it, directly or through the views on it or
+    /// joining it, have different base IRIs: each would give the view other
+    /// values.
+    pub fn base_iri_conflict(
+        &self,
+        mapping: &Mapping,
+        view: NamedOrBlankNodeRef<'_>,
+    ) -> Option<Error> {
+        if !self.reads_base_iri {
+            return None;
+        }
+        let mut bases = BTreeSet::new();
+        let mut seen = HashSet::new();
+        let mut todo = vec![view];
+        while let Some(view) = todo.pop() {
+            if !seen.insert(view) {
+                continue;
+            }
+            for triples_map in mapping.triples_maps() {
+                if mapping.node(triples_map, vocab::LOGICAL_SOURCE)
+                    == Some(view)
+                {
+                    bases.insert(base_iri(mapping, triples_map));
+                }
+            }
+            for other in mapping.views() {
+                let joins = [vocab::LEFT_JOIN, vocab::INNER_JOIN]
+                    .into_iter()
+                    .flat_map(|join| mapping.objects(other, join))
+                    .filter_map(as_node)
+                    .any(|join| {
+                        mapping.node(join, vocab::PARENT_LOGICAL_VIEW)
+                            == Some(view)
+                    });
+                if joins || mapping.node(other, vocab::VIEW_ON) == Some(view) {
+                    todo.push(other);
+                }
+            }
+        }
+        (bases.len() > 1).then(|| {
+            Error::new(
+                ErrorKind::Mapping,
+                "view-base-iri",
+                "a logical view that generates IRIs is read by triples maps \
+                 with different base IRIs"
+                    .into(),
+            )
+            .at(self.origin.clone())
+        })
     }
 
     /// The attributes of the iteration index of the view's rows.
@@ -212,6 +276,7 @@ impl View {
                     one_row: true,
                     numbers: Vec::new(),
                     origin,
+                    reads_base_iri: false,
                 };
                 let parent = Parent::Node {
                     attribute: RECORD.into(),
@@ -223,6 +288,7 @@ impl View {
             };
         Fields {
             mapping,
+            base_iri: walk.base_iri.clone(),
             inner_keys,
             fields: Vec::new(),
         }
@@ -317,6 +383,7 @@ impl View {
                 )
             })?;
         let mut parent = View::on(mapping, parent, walk)?;
+        self.reads_base_iri |= parent.reads_base_iri;
         if !self.source.read.access.bounded()
             || !parent.source.read.access.bounded()
         {
@@ -639,6 +706,8 @@ fn has_nodes(language: Option<NamedNodeRef<'_>>) -> bool {
 /// The fields of one view.
 struct Fields<'m> {
     mapping: &'m Mapping,
+    /// The base IRI of the triples map that reads the view.
+    base_iri: Option<String>,
     /// The keys of the view this one is on.
     inner_keys: BTreeMap<String, String>,
     /// The origins of the fields being added, outermost first.
@@ -851,6 +920,7 @@ impl<'m> Fields<'m> {
                     context.queries.insert(query, attribute);
                 }
                 let call = function(mapping, field, execution, &mut context)?;
+                view.reads_base_iri |= context.reads_base_iri;
                 if !context.targets.is_empty() {
                     return Err(error(
                         ErrorKind::Unsupported,
@@ -941,15 +1011,15 @@ impl<'m> Fields<'m> {
     }
 
     /// The context of `field`'s function execution: its fresh blank nodes are
-    /// fresh per row of the view so far, and its IRIs take the processor's
-    /// base IRI.
+    /// fresh per row of the view so far, and its IRIs take the base IRI of
+    /// the triples map that reads the view.
     fn function_context(
         &self,
         view: &View,
         field: NamedOrBlankNodeRef<'m>,
     ) -> Context {
         let mut context = Context::new(self.mapping, field, "");
-        context.base_iri = self.mapping.base_iri.clone();
+        context.base_iri = self.base_iri.clone();
         context.index = view.index.clone();
         context
     }

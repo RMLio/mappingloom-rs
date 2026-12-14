@@ -191,8 +191,8 @@ fn a_query_on_a_value_without_node_is_a_mapping_error() {
     }
 }
 
-/// A field's function input with an IRI term type takes the processor's
-/// base IRI, as a triples map without `rml:baseIRI` does.
+/// A field's function input with an IRI term type takes the base IRI of the
+/// triples map that reads the view.
 #[test]
 fn a_field_function_input_with_an_iri_term_type_takes_the_base_iri() {
     let views = ":view rml:viewOn :source ;
@@ -202,10 +202,11 @@ fn a_field_function_input_with_an_iri_term_type_takes_the_base_iri() {
               rml:input [ rml:parameter :str ;
                 rml:inputValueMap [ rml:template \"{$.name}\" ;
                   rml:termType rml:IRI ] ] ] ] .";
-    let document =
-        translate(&mapping(views, "{name}"), Some("http://example.com/"), None)
-            .expect("a plan")
-            .document();
+    let mapping =
+        mapping(views, "{name}") + ":tm rml:baseIRI <http://example.com/tm/> .";
+    let document = translate(&mapping, Some("http://example.com/"), None)
+        .expect("a plan")
+        .document();
     let bases: Vec<_> = document
         .nodes
         .into_iter()
@@ -224,7 +225,40 @@ fn a_field_function_input_with_an_iri_term_type_takes_the_base_iri() {
             other => panic!("an IRI: {other:?}"),
         })
         .collect();
-    assert_eq!(bases, [Some("http://example.com/".to_string())]);
+    assert_eq!(bases, [Some("http://example.com/tm/".to_string())]);
+}
+
+/// A view whose IRIs take the base IRI of the triples map that reads it gives
+/// each reader other values, so two readers with different base IRIs are a
+/// mapping error; a view that generates no IRI may have both.
+#[test]
+fn a_view_with_iris_read_with_two_base_iris_is_a_mapping_error() {
+    for (term_type, codes) in [
+        ("rml:IRI", vec![(ErrorKind::Mapping, "view-base-iri")]),
+        ("rml:Literal", vec![]),
+    ] {
+        let views = format!(
+            ":view rml:viewOn :source ;
+              rml:field [ rml:fieldName \"name\" ;
+                rml:functionExecution [
+                  rml:function :upper ;
+                  rml:input [ rml:parameter :str ;
+                    rml:inputValueMap [ rml:template \"{{$.name}}\" ;
+                      rml:termType {term_type} ] ] ] ] ."
+        );
+        let mapping = mapping(&views, "{name}")
+            + ":tm rml:baseIRI <http://example.com/tm/> .
+            :other rml:logicalSource :view ;
+              rml:baseIRI <http://example.com/other/> ;
+              rml:subjectMap [ rml:template \"http://example.com/{name}\" ] ;
+              rml:predicateObjectMap [ rml:predicate :p ; rml:object 2 ] .";
+        let found = match translate(&mapping, Some("http://example.com/"), None)
+        {
+            Ok(_) => vec![],
+            Err(errors) => errors.iter().map(|e| (e.kind, e.code)).collect(),
+        };
+        assert_eq!(found, codes, "{term_type}");
+    }
 }
 
 /// A view `view` that joins `parent` on `name`, with a join field `field`

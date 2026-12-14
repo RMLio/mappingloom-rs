@@ -12,6 +12,10 @@ use crate::report::{
 use crate::request::{Language, Options, Translator};
 use crate::{rml, shexml};
 
+/// The processor's base IRI of an RML-KGC mapping when neither the request
+/// nor the document's `@base` gives one (RML-Core, Base IRI).
+const DEFAULT_BASE_IRI: &str = "http://example.org/";
+
 /// Translates a mapping document in the language that `options` names. A
 /// panic becomes an internal error, so every caller sees a plan or errors.
 pub fn translate(
@@ -108,7 +112,11 @@ fn translate_unguarded(
             check_turtle(mapping, document_iri).and_then(|document_base| {
                 translator_kgc::translate(
                     mapping,
-                    base_iri.or(document_base.as_deref()),
+                    Some(
+                        base_iri
+                            .or(document_base.as_deref())
+                            .unwrap_or(DEFAULT_BASE_IRI),
+                    ),
                     document_iri,
                 )
                 .map(|plan| {
@@ -262,6 +270,15 @@ mod tests {
         assert!(plan.contains(r#""base":"http://other.org/""#), "{plan}");
         // the origins still name the triples maps by their IRIs under @base
         assert!(!plan.contains(r#""base":"http://example.com/base/""#));
+    }
+
+    #[test]
+    fn without_base_iri_and_base_the_base_iri_is_example_org() {
+        let mapping = KGC
+            .replace("@base <http://example.com/base/> .", "")
+            .replace("<TriplesMap1>", "<http://example.com/TriplesMap1>");
+        let plan = plan_json(&mapping, json!({"language": "rml-kgc"}));
+        assert!(plan.contains(r#""base":"http://example.org/""#), "{plan}");
     }
 
     #[test]

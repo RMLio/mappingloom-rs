@@ -47,7 +47,7 @@ the plan.
 
 ## Agent request contract (for AI agents/LLMs)
 
-<!-- software-handbook contract: 2026-11-30 -->
+<!-- software-handbook contract: 2026-12-14 -->
 
 Every implementation request handled by an AI agent/LLM follows these constraints:
 
@@ -70,7 +70,7 @@ Every implementation request handled by an AI agent/LLM follows these constraint
 - Before a release, review everything changed since the previous release (the code for correctness, the documentation and changelog for accuracy and brevity), check the dependencies (undeclared, outdated, vulnerable, unreleased), and list the open items that change the released artifact, so they ship in this release.
 - Hand over in one short message: what is ready (with a commit message), what needs the maintainer's judgement (each non-obvious removal or changed test, with its evidence), what was verified (commands and results), and the maintainer's next actions in order. Details belong in the changelog and docs.
 - Check whether `README.md` needs updates for user-visible behavior or workflow changes, and update it when needed.
-- Write documentation (this handbook, READMEs, `TODO.md`, `CHANGELOG.md`, code comments) as plain positive statements: say what is true and leave out the contrast ("X, not Y"). Keep a negative only when it is the point itself, such as a prohibition, a warning, or a known limitation. Break the lines of code comments and Markdown at sentence and clause boundaries; a line is as long as its clause.
+- Write documentation (this handbook, READMEs, `TODO.md`, `CHANGELOG.md`, code comments) about the current state only, as plain positive statements: say what is true now. Leave out the contrast ("X, not Y"), earlier behavior and alternatives that were considered; those belong in the commit message. Keep a negative only when it is the point itself, such as a prohibition, a warning, or a known limitation. Break the lines of code comments and Markdown at sentence and clause boundaries; a line is as long as its clause.
 - If there are difficulties during fulfillment, document them in the most appropriate existing handbook location (create a new chapter only when truly necessary) so future requests start with better context.
 - A preference or principle that the maintainer states while handling a request is documented so that every later request follows it: a general one in this contract (and in the software-handbook skill it comes from), a project-specific one in the handbook chapter it belongs to. When it is unclear which, ask.
 - When a request is a list of feedback (such as a `TODO.md`), clean up after handling it: remove the items that are done, keep every open item as a clear task (an open question or an offered follow-up is an open item), and remove temporary files created along the way.
@@ -117,8 +117,9 @@ document without `@base` is a syntax error.
 
 The base IRI option is the processor's base IRI: every triples map without
 `rml:baseIRI` takes it, and without it the document's `@base`. With neither,
-the plan carries an empty base IRI, and the engine fails only on a generated
-IRI that needs one.
+the canonical pipeline takes `http://example.org/`, as RML-Core requires; a
+legacy plan carries an empty base IRI, and the engine fails only on a
+generated IRI that needs one.
 
 `translator_new_rml` first indexes the document in a `SearchStore`
 (`translator/store.rs`): triples maps and subject maps by identifier, a quad
@@ -379,7 +380,7 @@ an outer Iterate, so that a row without results stays.
 An expression field's reference is the Iterate's query in the reference formulation of its parent,
 an iterable field's iterator in its reference formulation, which it parses its parent's values with when it declares one (RMLLVTC0007a: a value with a lexical form is parsed, a node is queried),
 and a template, constant or function-valued field is an Extend and an Iterate on its values, with each query of a template or of a function's inputs a list field of its parent's Iterate.
-A view has no `rml:baseIRI`, so a function input with an IRI term type in a field takes the processor's base IRI.
+A view is translated for each triples map that reads it, so a function input with an IRI term type in a field takes that triples map's base IRI; a view that generates such IRIs and is read by triples maps with different base IRIs is a *mapping* error (`view-base-iri`), since each would give the view other values.
 A query reads a node, so a field that queries a value without one (a CSV field's, a computed field's, a key of an inner view) is a *mapping* error, unless it declares a reference formulation.
 A field of a view on a view iterates a key of the inner view;
 its `#` is the inner view's record's `#` if the inner view gives one row per record (all its fields single-valued),

@@ -103,7 +103,7 @@ pub fn translate(
                 vec![Error::new(kind, code, message)]
             },
         )?;
-    let mapping = Mapping::new(normal_form, base_iri);
+    let mapping = Mapping::new(normal_form);
     let mut branches = Vec::new();
     let mut errors = Vec::new();
     for triples_map in mapping.triples_maps() {
@@ -127,7 +127,12 @@ pub fn translate(
     // A logical view that no triples map reads is checked too
     // (RMLLVTC0008d); the errors of one that is read are reported once.
     for view in mapping.views() {
-        errors.extend(view::View::new(&mapping, view).err());
+        match view::View::new(&mapping, view, None) {
+            Ok(translated) => {
+                errors.extend(translated.base_iri_conflict(&mapping, view))
+            }
+            Err(error) => errors.push(error),
+        }
     }
     errors.extend(same_file_targets(&branches));
     // The normal form has no order, so errors and branches are sorted by

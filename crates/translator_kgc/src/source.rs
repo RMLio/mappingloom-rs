@@ -9,7 +9,7 @@ use oxigraph::model::vocab::rdf;
 use oxigraph::model::{NamedNodeRef, NamedOrBlankNodeRef, TermRef};
 
 use crate::mapping::{string, text, Mapping};
-use crate::term_map::Context;
+use crate::term_map::{base_iri, Context};
 use crate::view::View;
 use crate::{vocab, Error, ErrorKind};
 
@@ -71,7 +71,8 @@ impl<'a> Logical<'a> {
     ) -> Result<Self, Error> {
         match mapping.node(triples_map, vocab::LOGICAL_SOURCE) {
             Some(view) if mapping.object(view, vocab::VIEW_ON).is_some() => {
-                Ok(Logical::View(Box::new(View::new(mapping, view)?)))
+                let base_iri = base_iri(mapping, triples_map);
+                Ok(Logical::View(Box::new(View::new(mapping, view, base_iri)?)))
             }
             _ => Ok(Logical::Source(triples_map)),
         }
