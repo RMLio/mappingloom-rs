@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.11.0] - 2026-12-21
+
 ### Added
 - **Breaking:** the request option `document_iri` (Java `Options.withDocumentIri`, a fifth component of `Options`) is the IRI the mapping was read from; `translator-bin file` and `folder` set it to each file's IRI (see HANDBOOK: Requests, results and errors).
 - `translator_kgc` translates **function executions** and **conditions** (RML-FNML) (see HANDBOOK: The canonical pipeline).
@@ -141,6 +143,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SerializerOperatorTranslator`: don't apply graph mapping in case of a join because that's already handled by the `JoinTranslator`. Fixes <https://gitlab.ilabt.imec.be/rml/proc/algemaploom-rs/-/issues/47>
 - Use official rust Docker image in GitLab CI
 
+[0.11.0]: https://github.com/RMLio/mappingloom-rs/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/RMLio/mappingloom-rs/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/RMLio/mappingloom-rs/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/RMLio/mappingloom-rs/compare/v0.7.1...v0.8.0
