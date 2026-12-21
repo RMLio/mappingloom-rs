@@ -5,7 +5,7 @@ Step-by-step instructions for publishing a release. [HANDBOOK.md](HANDBOOK.md) (
 ## Before you start
 
 - Everything changed since the previous release is reviewed: the code for correctness, and the documentation and changelog for accuracy and brevity.
-- bash (Git Bash on Windows), Maven, Rust with `cargo` (rustup installs the toolchain pinned in `rust-toolchain.toml`; the script runs `cargo update --workspace` to update `Cargo.lock`), Java 21, and `changefrog` (`npm install -g changefrog`), which writes the version section of `CHANGELOG.md`.
+- bash (Git Bash on Windows), Maven, Rust with `cargo` (rustup installs the toolchain pinned in `rust-toolchain.toml`), Java 21, and `changefrog` (`npm install -g changefrog`), which writes the version section of `CHANGELOG.md`.
 - Push access to `origin` (https://gitlab.ilabt.imec.be/rml/proc/algemaploom-rs).
 - You are on `development`, up to date with `origin/development`, with a clean working tree.
 - The tests pass: `cargo test --workspace` and `./test_java.sh` (the Java binding). `./test_java.sh` builds the native libraries with `build_native.sh`, so run it on Linux or WSL, with the toolchains of the README (Bindings).
@@ -14,11 +14,7 @@ Step-by-step instructions for publishing a release. [HANDBOOK.md](HANDBOOK.md) (
 
 ## Release
 
-1. Run `./bump-version.sh <version>` (format `X.Y.Z`) and answer `y` to both questions. The script
-   - sets the version in `Cargo.toml`, `Cargo.lock`, the Java `pom.xml`, `package.json` and `package-lock.json`;
-   - turns `## Unreleased` into the version section of `CHANGELOG.md`;
-   - commits "Update version to <version>", pushes `development`, and creates and pushes the tag `v<version>`;
-   - moves those files to the next patch `-SNAPSHOT`, and commits and pushes "Prepare for next development cycle".
+1. Run `./bump-version.sh <version>` (format `X.Y.Z`) and answer `y` to both questions: the script sets the versions, writes the changelog's version section, commits, tags and pushes the release, and then the next patch `-SNAPSHOT` (see HANDBOOK: Release process).
 2. Move `main` to the release: `git push origin v<version>^{commit}:main`. `main` always points at the latest release; the push succeeds only as a fast-forward.
 3. The tag pipeline (https://gitlab.ilabt.imec.be/rml/proc/algemaploom-rs/-/pipelines) runs the `Maven Central Deployment` job, which builds the Java binding with the native libraries for Linux, Windows and macOS, signs it and deploys it to Maven Central. That job may fail without failing the pipeline, so check the job itself; the new version then appears at https://repo1.maven.org/maven2/be/ugent/idlab/knows/MappingLoom/ (this can take up to an hour). This pipeline publishes the Java binding only.
 

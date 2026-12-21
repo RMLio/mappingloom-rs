@@ -28,7 +28,7 @@ the plan.
 
 - Source: a Cargo workspace in Rust (toolchain pinned to 1.87.0 in
   `rust-toolchain.toml`), with every crate under `crates/`. The workspace
-  version (`0.8.0`) lives in the root `Cargo.toml`; the Java binding has its own
+  version lives in the root `Cargo.toml`; the Java binding has its own
   Maven version (see Release process).
 - CLIs: the `translator-cli` crate builds `translator-bin`
   (`crates/translator-cli/src/bin/translator-bin/`) with the subcommands `file`,
@@ -47,7 +47,7 @@ the plan.
 
 ## Agent request contract (for AI agents/LLMs)
 
-<!-- software-handbook contract: 2026-12-14 -->
+<!-- software-handbook contract: 2026-12-21 -->
 
 Every implementation request handled by an AI agent/LLM follows these constraints:
 
@@ -65,7 +65,7 @@ Every implementation request handled by an AI agent/LLM follows these constraint
   - This contract holds only general rules for handling a request; project-specific guidance goes in the chapter on that topic.
 - Do not stop at making tests green; align the implementation with the specification or intended design, and document necessary semantic rationale in this handbook.
 - Update existing tests (code or fixtures) in the same patch when the change requires it, and list each update with its reason in the hand-over. Never weaken a test only to make it pass.
-- Update `CHANGELOG.md` for every change, internal ones included (tests, CI, refactoring, removed code): keep `## Unreleased` a short summary of what changed since the last release. A feature that is new since the last release is one Added line, which later fixes update instead of getting lines of their own. Each line covers one concern; changes of the same concern share a line (such as editorial changes, or updated dependency versions). A line states what is true now, without the old behavior; a fix that only removes a divergence that should not have existed (one part behaving unlike the rest) gets a few words in the line of its concern at most.
+- Update `CHANGELOG.md` for every change, internal ones included (tests, CI, refactoring, removed code): keep `## Unreleased` a short summary of what changed since the last release: a line names the change and points to the documentation that describes it, repeating none of its detail. A feature that is new since the last release is one Added line, which later fixes update instead of getting lines of their own. Each line covers one concern; changes of the same concern share a line (such as editorial changes, or updated dependency versions). A line states what is true now, without the old behavior; a fix that only removes a divergence that should not have existed (one part behaving unlike the rest) gets a few words in the line of its concern at most.
 - Before handing over, review the patch as the maintainer would (correctness, leaner code and docs, changelog) and fix what you find, so the maintainer's review is the last round.
 - Before a release, review everything changed since the previous release (the code for correctness, the documentation and changelog for accuracy and brevity), check the dependencies (undeclared, outdated, vulnerable, unreleased), and list the open items that change the released artifact, so they ship in this release.
 - Hand over in one short message: what is ready (with a commit message), what needs the maintainer's judgement (each non-obvious removal or changed test, with its evidence), what was verified (commands and results), and the maintainer's next actions in order. Details belong in the changelog and docs.
@@ -116,11 +116,11 @@ resolve against `@base` alone, as Turtle defines, so a relative IRI in a
 document without `@base` is a syntax error.
 
 The base IRI option is the processor's base IRI: every triples map without
-`rml:baseIRI` takes it. Without it, the canonical pipeline takes
-`http://example.org/`, as RML-Core requires; the document's `@base` only
-resolves the mapping's own relative IRIs, as in BURP. The legacy translators
-take `@base` instead, and a legacy plan without either carries an empty base
-IRI, so the engine fails only on a generated IRI that needs one.
+`rml:baseIRI` takes it. Its default is `http://example.org/` in the
+canonical pipeline, as RML-Core requires, and the document's `@base` in the
+legacy translators; a legacy plan without either carries an empty base IRI,
+on which a generated IRI that needs one fails.
+The document's `@base` resolves the mapping's own relative IRIs, as in BURP.
 
 `translator_new_rml` first indexes the document in a `SearchStore`
 (`translator/store.rs`): triples maps and subject maps by identifier, a quad
@@ -156,9 +156,9 @@ object (`request::Options`), which is JSON in the bindings and in
 |---|---|
 | `language` | `rml-kgc`, `rml-io`, `r2rml` or `shexml`; required |
 | `base_iri` | the processor's base IRI (see How a mapping becomes a plan) |
-| `document_iri` | the absolute IRI the mapping was read from; it resolves the mapping's relative IRIs when the document has no `@base`, and is never the processor's base IRI |
+| `document_iri` | the absolute IRI the mapping was read from, which resolves the mapping's relative IRIs when the document has no `@base` |
 | `optimizer` | an object from rule id to `true` or `false`; a rule without a toggle takes its default |
-| `translator` | `canonical`, the canonical pipeline (the default for `rml-kgc`, and for `rml-kgc` only), or `legacy` (the default for the other languages); the legacy translators are at risk |
+| `translator` | `canonical`, the canonical pipeline (the default for `rml-kgc`), or `legacy` (the default for the other languages); the legacy translators are at risk |
 
 `api::translate` returns a `Translation` (the plan and the warnings)
 or `TranslationErrors` (at least one error, and the warnings found before).
@@ -194,10 +194,8 @@ underlying messages, outermost first). The kinds and their codes:
 
 The *unsupported* kind (a valid mapping that the translator doesn't handle
 yet) stays apart from *mapping*, so that a conformance run can tell a real
-pass of an error case from a translator that gave up. `translator-bin` exits
-with 0 for a plan, 1 for *syntax*, *mapping* and *unsupported*, 2 for usage
-errors and *request*, and 3 for *internal*; `folder` exits with the highest
-code among its files.
+pass of an error case from a translator that gave up.
+`translator-bin`'s exit codes follow these kinds (see the README).
 
 ## The canonical pipeline
 
@@ -618,7 +616,7 @@ Step-by-step instructions are in [RELEASE.md](RELEASE.md); this section explains
 1. sets the version in `Cargo.toml` and runs `cargo update --workspace` to update `Cargo.lock`;
 2. sets the version in the Java `pom.xml` (`mvn versions:set`), and in `package.json` and `package-lock.json` (`npm version`);
 3. optionally adds the version to `CHANGELOG.md` with `changefrog`;
-4. optionally commits, tags `v<version>` (or the bare version for `testrelease-*`) and pushes;
+4. optionally commits "Update version to <version>", tags `v<version>` (or the bare version for `testrelease-*`) and pushes;
 5. after a pushed release, sets the same files to the next patch `-SNAPSHOT` (e.g. `0.9.1-SNAPSHOT` after `0.9.0`), and commits and pushes that as "Prepare for next development cycle".
 
 Between releases the crates, the Java binding and the Node.js package carry

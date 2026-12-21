@@ -60,11 +60,12 @@ python version >= 3.10 and the following packages:
    `--base-iri` sets the base IRI of every triples map without `rml:baseIRI`
    (by default `http://example.org/`, or the mapping's `@base` for the legacy
    translators), `--translator legacy` translates an `rml-kgc` mapping with
-   the legacy translator, which is at risk, instead of the canonical pipeline, and `--options <FILE>` reads these
+   the legacy translator, which is at risk, and `--options <FILE>` reads these
    options from a JSON object such as `{"language": "rml-kgc", "base_iri":
-   "http://example.com/"}`. The exit code is 0 for a plan, 1 when the mapping
-   can't be translated, 2 for usage errors and invalid options, and 3 for a
-   bug in the translator. The errors go to standard error; with `--report`,
+   "http://example.com/"}`. The exit code is 0 for a plan, 1 for a *syntax*,
+   *mapping* or *unsupported* error, 2 for usage errors and invalid options
+   (*request*), and 3 for a bug in the translator (*internal*); `folder` exits
+   with the highest code among its files. The errors go to standard error; with `--report`,
    the JSON output is the result document, with the plan or the errors, and
    the warnings.
    For more information/options of CLI app:
@@ -84,37 +85,18 @@ python version >= 3.10 and the following packages:
 ## Test cases
 
 
-### RML 
-The translator keeps a plan snapshot of each official RML conformance
-[test case](https://github.com/kg-construct) it covers: a test translates the
-case's mapping and compares the plan with the stored one, so a change in the
-plan shows up. The following specifications are covered: RML-Core, RML-LV
-(logical views), RML-IO, RML-CC (collections & containers), RML-FNML
-(functions) and RML-STAR (RDF-star). Whether the plans are right is checked by
-running them in MappingWeaver on the conformance suites (the `conformance` CI
-job, see [HANDBOOK.md](HANDBOOK.md#conformance)).
-
-The test cases and their plan snapshots live under
-[crates/translator_new_rml/resources/test](/crates/translator_new_rml/resources/test),
-one directory per spec module (`rml-core-tests`, `rml-lv-tests`, `rml-io-tests`,
-`rml-cc-tests`, `rml-fnml-tests`, `rml-star-tests`). The snapshot tests
-themselves are in
-[crates/translator_new_rml/src/translator/plan_snapshots](/crates/translator_new_rml/src/translator/plan_snapshots).
+### RML
+Plan snapshot tests cover the official RML conformance
+[test cases](https://github.com/kg-construct) of RML-Core, RML-LV (logical
+views), RML-IO, RML-CC (collections & containers), RML-FNML (functions) and
+RML-STAR (RDF-star); the `conformance` CI job runs the plans in MappingWeaver
+on these suites (see [HANDBOOK.md](HANDBOOK.md#test-resources): Test resources
+and Conformance).
 
 ### ShExML
-The translator can *partially* translate ShExML documents. 
-The translator will make a **best-effort** translation if the ShExML document
-uses the following *unsupported* features. 
-It will still generate a mapping plan which could be executed but the 
-results won't be complete. 
-
-The following features are not supported in translation yet: 
-
-1) Autoincrements
-2) Query statements
-3) Joins 
-4) Functions 
-5) Conditionals
+The translator translates ShExML documents best-effort: a document with
+autoincrements, query statements, joins, functions or conditionals gets an
+executable plan without them, so its results are incomplete.
 
 ## Bindings
 MappingLoom provides bindings for Java, Python and Node.js.
