@@ -44,6 +44,9 @@ function set_version {
 
 set_version $VERSION
 
+echo 'Checking that the dependencies are releases...'
+mvn -q org.apache.maven.plugins:maven-enforcer-plugin:3.5.0:enforce -f crates/translator/src/java/algemaploom/pom.xml -Drules=requireReleaseDeps
+
 if [ ! "$(yes_or_no 'Do you also want to add the version to CHANGELOG.md?')" ]
 then
 	changefrog -n $VERSION

@@ -611,6 +611,9 @@ Node.js module loads but exports nothing; it is built and tested on Linux. The J
 
 Step-by-step instructions are in [RELEASE.md](RELEASE.md); this section explains the tooling.
 
+The job runs on `development` only when started by hand, and builds the Java binding's native libraries as the release job does.
+Before it commits, `bump-version.sh` checks that no dependency is a `-SNAPSHOT`.
+
 `./bump-version.sh <version>` performs a release:
 
 1. sets the version in `Cargo.toml` and runs `cargo update --workspace` to update `Cargo.lock`;

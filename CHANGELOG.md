@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+- `bump-version.sh` stops on a `-SNAPSHOT` dependency.
+
 ## [0.11.0] - 2026-12-21
 
 ### Added

@@ -8,6 +8,7 @@ Step-by-step instructions for publishing a release. [HANDBOOK.md](HANDBOOK.md) (
 - bash (Git Bash on Windows), Maven, Rust with `cargo` (rustup installs the toolchain pinned in `rust-toolchain.toml`), Java 21, and `changefrog` (`npm install -g changefrog`), which writes the version section of `CHANGELOG.md`.
 - Push access to `origin` (https://gitlab.ilabt.imec.be/rml/proc/algemaploom-rs).
 - You are on `development`, up to date with `origin/development`, with a clean working tree.
+- The dependencies are releases, not `-SNAPSHOT`s: `bump-version.sh` stops otherwise.
 - The tests pass: `cargo test --workspace` and `./test_java.sh` (the Java binding). `./test_java.sh` builds the native libraries with `build_native.sh`, so run it on Linux or WSL, with the toolchains of the README (Bindings).
 - `## Unreleased` in `CHANGELOG.md` lists everything since the last release.
 - Pick the version with [Semantic Versioning](https://semver.org/). The versions in the tree hold the next patch as `-SNAPSHOT` (`<version>-SNAPSHOT`): release that patch, or a higher minor or major version when the changelog has new features or breaking changes.
@@ -49,10 +50,12 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 
 ### 2. Clone the tag and add the targets
 
-Clone with Unix line endings, which `build_native.sh` needs, and add the targets to the pinned toolchain from the repository root:
+Clone the tag in the home folder (in WSL, the Linux file system builds much faster than `/mnt/c`),
+and add the targets to the pinned toolchain from the repository root:
 
 ```bash
-git clone -c core.autocrlf=false --depth 1 --branch v<version> https://gitlab.ilabt.imec.be/rml/proc/algemaploom-rs.git
+cd ~
+git clone --depth 1 --branch v<version> https://gitlab.ilabt.imec.be/rml/proc/algemaploom-rs.git
 cd algemaploom-rs
 rustup target add x86_64-unknown-linux-gnu x86_64-pc-windows-gnu x86_64-apple-darwin aarch64-apple-darwin
 ```
