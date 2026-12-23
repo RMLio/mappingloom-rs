@@ -135,7 +135,6 @@ Maven Central Deployment:
   stage: deploy
   image:
     name:  rust:latest
-    pull_policy: if-not-present
   before_script:
     - apt-get update && apt-get install -y gpg ca-certificates default-jdk maven
     - !reference [.native-targets, script]
