@@ -620,7 +620,8 @@ Before it commits, `bump-version.sh` checks that no dependency is a `-SNAPSHOT`.
 2. sets the version in the Java `pom.xml` (`mvn versions:set`), and in `package.json` and `package-lock.json` (`npm version`);
 3. optionally adds the version to `CHANGELOG.md` with `changefrog`;
 4. optionally commits "Update version to <version>", tags `v<version>` (or the bare version for `testrelease-*`) and pushes;
-5. after a pushed release, sets the same files to the next patch `-SNAPSHOT` (e.g. `0.9.1-SNAPSHOT` after `0.9.0`), and commits and pushes that as "Prepare for next development cycle".
+5. after a pushed release, sets the same files to the next patch `-SNAPSHOT` (e.g. `0.9.1-SNAPSHOT` after `0.9.0`), and commits and pushes that as "Prepare for next development cycle";
+6. moves `main` to the tag as a fast-forward, last, after the next `-SNAPSHOT` is pushed (a `testrelease-*` version leaves `main` alone).
 
 Between releases the crates, the Java binding and the Node.js package carry
 that `-SNAPSHOT` version, as the KNoWS Java libraries do, so a locally

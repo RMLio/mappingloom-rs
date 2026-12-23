@@ -15,9 +15,8 @@ Step-by-step instructions for publishing a release. [HANDBOOK.md](HANDBOOK.md) (
 
 ## Release
 
-1. Run `./bump-version.sh <version>` (format `X.Y.Z`) and answer `y` to both questions: the script sets the versions, writes the changelog's version section, commits, tags and pushes the release, and then the next patch `-SNAPSHOT` (see HANDBOOK: Release process).
-2. Move `main` to the release: `git push origin v<version>^{commit}:main`. `main` always points at the latest release; the push succeeds only as a fast-forward.
-3. The tag pipeline (https://gitlab.ilabt.imec.be/rml/proc/algemaploom-rs/-/pipelines) runs the `Maven Central Deployment` job, which builds the Java binding with the native libraries for Linux, Windows and macOS, signs it and deploys it to Maven Central. That job may fail without failing the pipeline, so check the job itself; the new version then appears at https://repo1.maven.org/maven2/be/ugent/idlab/knows/MappingLoom/ (this can take up to an hour). This pipeline publishes the Java binding only.
+1. Run `./bump-version.sh <version>` (format `X.Y.Z`) and answer `y` to both questions: the script sets the versions, writes the changelog's version section, commits, tags and pushes the release, then the next patch `-SNAPSHOT`, and finally moves `main` to the release, as a fast-forward: `main` always points at the latest release (see HANDBOOK: Release process).
+2. The tag pipeline (https://gitlab.ilabt.imec.be/rml/proc/algemaploom-rs/-/pipelines) runs the `Maven Central Deployment` job, which builds the Java binding with the native libraries for Linux, Windows and macOS, signs it and deploys it to Maven Central. That job may fail without failing the pipeline, so check the job itself; the new version then appears at https://repo1.maven.org/maven2/be/ugent/idlab/knows/MappingLoom/ (this can take up to an hour). This pipeline publishes the Java binding only.
 
 ## After the release
 
@@ -26,7 +25,8 @@ Step-by-step instructions for publishing a release. [HANDBOOK.md](HANDBOOK.md) (
 
 ## When something goes wrong
 
-- The script stops at the first failing command. When it stops before pushing, fix the cause, discard its changes (`git reset --hard origin/development`) and run it again. When it stops after pushing `development`, finish by hand: create the tag `v<version>` on the version commit if it is missing, push it (`git push origin v<version>`), then set the next `-SNAPSHOT` as `set_version` in `bump-version.sh` does, commit and push.
+- The script stops at the first failing command. When it stops before pushing, fix the cause, discard its changes (`git reset --hard origin/development`) and run it again. When it stops after pushing `development`, finish by hand: create the tag `v<version>` on the version commit if it is missing, push it (`git push origin v<version>`), then set the next `-SNAPSHOT` as `set_version` in `bump-version.sh` does, commit and push, and move `main` as below.
+- When only moving `main` failed, move it by hand: `git push origin v<version>^{commit}:main`. It fails when `main` has commits that are not in the release.
 - Once the tag is pushed, keep it: fix the cause and retry the failed pipeline job. When the released code itself is broken, release the next patch version.
 - When no GitLab runner is available, run the `Maven Central Deployment` job by hand (see below).
 
